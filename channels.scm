@@ -22,7 +22,7 @@
 ;;; channel is a Git repo -- the checkout needs at least one
 ;;; commit before `guix pull` can clone it, and uncommitted
 ;;; edits are invisible to the pull.  Until then
-;;; (functional-os xlibre) cannot load, and the MATE machines
+;;; (config xlibre) cannot load, and the MATE machines
 ;;; run stock Xorg -- which is the safe default, not a silent
 ;;; fallback.
 ;;;

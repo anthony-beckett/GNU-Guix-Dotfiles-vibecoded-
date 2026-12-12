@@ -4,7 +4,7 @@
 #   make build          build all four formed configs
 #   make vm             build a VM image of the ThinkPad config
 #   make build-<name>   build one formed config, e.g. make build-ryzen-gaming
-#   make home           reconfigure Guix Home from homes/ajbeckett.scm
+#   make home           reconfigure Guix Home from config/home/ajbeckett.scm
 #   make home-build     build the home environment without installing it
 
 GUILE ?= guile
@@ -20,13 +20,13 @@ check:
 build: $(addprefix build-,$(SYSTEMS))
 
 build-%:
-	$(GUIX) system -L . build systems/$*.scm
+	$(GUIX) system -L . build config/systems/$*.scm
 
 vm:
-	$(GUIX) system -L . vm systems/thinkpad-t450s.scm
+	$(GUIX) system -L . vm config/systems/thinkpad-t450s.scm
 
 home:
-	$(GUIX) home -L . reconfigure homes/ajbeckett.scm
+	$(GUIX) home -L . reconfigure config/home/ajbeckett.scm
 
 home-build:
-	$(GUIX) home -L . build homes/ajbeckett.scm
+	$(GUIX) home -L . build config/home/ajbeckett.scm

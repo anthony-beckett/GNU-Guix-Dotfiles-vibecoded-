@@ -37,22 +37,22 @@ This repo lives at `~/Projects/Guix` on every machine.
 
 | Machine | Formed config | Desktop | Notes |
 |---|---|---|---|
-| Lenovo ThinkPad T450s | `systems/thinkpad-t450s.scm` | MATE | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
-| Ryzen 3700X gaming desktop, 32 GiB DDR4 | `systems/ryzen-gaming.scm` | KDE Plasma, Wayland | Host `cyberia`. LUKS + zram, Steam |
-| Old desktop, NVIDIA GTX 1060, Sony Trinitron CRT | `systems/nvidia-crt.scm` | MATE | X11 only, LUKS, no swap |
-| Alienware laptop (believed r15), NVIDIA | `systems/alienware-r15.scm` | KDE Plasma, Wayland | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
+| Lenovo ThinkPad T450s | `config/systems/thinkpad-t450s.scm` | MATE | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
+| Ryzen 3700X gaming desktop, 32 GiB DDR4 | `config/systems/ryzen-gaming.scm` | KDE Plasma, Wayland | Host `cyberia`. LUKS + zram, Steam |
+| Old desktop, NVIDIA GTX 1060, Sony Trinitron CRT | `config/systems/nvidia-crt.scm` | MATE | X11 only, LUKS, no swap |
+| Alienware laptop (believed r15), NVIDIA | `config/systems/alienware-r15.scm` | KDE Plasma, Wayland | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
 
 No GNOME anywhere. KDE Plasma for the powerful machines, MATE
 for the other two. Every machine runs hardened SSH (key-only),
 encrypted root, Podman / Distrobox / Flatpak, and the same
 package set: Librewolf, Emacs, LaTeX, dev tools, Arduino tools.
-Guix Home is in `homes/` — see below.
+Guix Home is in `config/home/` — see below.
 
 ## Layout
 
 ```
 channels.scm                 guix + nonguix channels
-functional-os/
+config/                      top-level module path: (config ...)
   core.scm      %bare-minimum-os, form, apply-transforms, compose-transforms
   identity.scm  set-host-name, set-timezone, set-locale, set-keyboard-layout
   boot.scm      use-bios/efi-bootloader, set-root-file-system, add-file-system
@@ -75,10 +75,13 @@ functional-os/
                 with-home-dotfiles
   nonguix.scm   use-nonguix-kernel, use-iwlwifi-firmware-only,
                 with-nvidia — NON-FREE, see DOCUMENTATION.md §6
-systems/                     the four formed configs (above)
-homes/
-  ajbeckett.scm   FORMED: ajbeckett's Guix Home
-  dotfiles/       dotfiles deployed as-is into $HOME
+  systems/      the four formed operating-system configs (above)
+  services/     custom system-level services (none yet)
+  packages/     custom package definitions (none yet)
+  home/
+    ajbeckett.scm   FORMED: ajbeckett's Guix Home
+    services/       custom home services (none yet)
+files/          dotfiles deployed as-is into $HOME
 tests/
   transforms-test.scm   pipeline checks, run on Guix (see below)
 ```
@@ -107,25 +110,25 @@ itself a single reusable function:
 
 ## Writing a new formed config
 
-Copy the closest `systems/*.scm`, change the pipeline, done. The
+Copy the closest `config/config/systems/*.scm`, change the pipeline, done. The
 file must evaluate to an `<operating-system>` — `form` already
 returns one, so the file is just the `(form ...)` call. No module
 header, no `(operating-system ...)` literal.
 
 ## Using it
 
-Run from the repo root, so `-L .` puts `(functional-os ...)` on
+Run from the repo root, so `-L .` puts `(config ...)` on
 Guix's load path:
 
 ```sh
 # Check a config builds (no changes to the machine):
-guix system -L . build systems/ryzen-gaming.scm
+guix system -L . build config/systems/ryzen-gaming.scm
 
 # Try it in a VM first — do this before reconfiguring:
-guix system -L . vm systems/ryzen-gaming.scm
+guix system -L . vm config/systems/ryzen-gaming.scm
 
 # Apply it for real:
-sudo guix system -L . reconfigure systems/ryzen-gaming.scm
+sudo guix system -L . reconfigure config/systems/ryzen-gaming.scm
 
 # Set up the home environment the same way:
 make home
@@ -141,12 +144,12 @@ volumes. Host names and the user name are variables
 ## Guix Home
 
 This repo lives at `~/Projects/Guix` on every machine.
-`homes/ajbeckett.scm` is the home environment for every
+`config/home/ajbeckett.scm` is the home environment for every
 machine, built the same functional way (`form-home` over
 `%bare-minimum-home`): bash managed by Guix Home, and
-dotfiles from `~/Projects/Guix/homes/dotfiles/` deployed
+dotfiles from `~/Projects/Guix/files/` deployed
 as-is into `$HOME` (the path is the `%dotfiles-repo`
-variable in `homes/ajbeckett.scm` — change it there if the
+variable in `config/home/ajbeckett.scm` — change it there if the
 checkout ever moves). Drop your dotfiles in there and run
 `make home`. See
 DOCUMENTATION.md §11 — including §11.1, on why per-user
@@ -169,7 +172,7 @@ build a system image — `guix system build` above does that.
 ## What this is not
 
 - Not a channel, not a package set. (Guix Home *is* in here now,
-  in `homes/` — the same functional idea, one level down.)
+  in `config/home/` — the same functional idea, one level down.)
 - Not a service-manager abstraction. If a service needs Shepherd,
   that is Guix's business, expressed as an ordinary service in the
   pipeline — same as any other transform.

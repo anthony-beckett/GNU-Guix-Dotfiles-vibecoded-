@@ -68,17 +68,17 @@ Functions fix the specific pains:
    evaluate to an `<operating-system>` — `form` already returns
    one, so the file is just the `(form ...)` call.
 5. Non-free code lives in exactly one module,
-   `(functional-os nonguix)`, and is imported only by configs
+   `(config nonguix)`, and is imported only by configs
    that need it. A FOSS-only machine never loads it. (XLibre
    is the same shape, one module removed: it lives in
-   `(functional-os xlibre)` and comes from Anthony's own
+   `(config xlibre)` and comes from Anthony's own
    xlibre channel, a separate repo -- see §7.2 and §13.1.)
 
 ## 3. Layout
 
 ```
 channels.scm                 guix + nonguix channels (nonguix only)
-functional-os/
+config/                      top-level module path: (config ...)
   core.scm                   %bare-minimum-os, form, apply-transforms,
                              compose-transforms
   identity.scm               set-host-name, set-timezone, set-locale,
@@ -108,14 +108,17 @@ functional-os/
                              with-home-dotfiles
   nonguix.scm                use-nonguix-kernel, use-iwlwifi-firmware-only,
                              with-nvidia, with-steam — NON-FREE, see §6
-systems/
-  thinkpad-t450s.scm         FORMED: ThinkPad T450s, MATE
-  ryzen-gaming.scm           FORMED: cyberia (Ryzen 3700X gaming), KDE
-  nvidia-crt.scm             FORMED: old NVIDIA desktop + CRT, MATE
-  alienware-r15.scm          FORMED: Alienware laptop, KDE, NVIDIA
-homes/
-  ajbeckett.scm              FORMED: ajbeckett's Guix Home
-  dotfiles/                  dotfiles deployed as-is into $HOME
+  systems/
+    thinkpad-t450s.scm       FORMED: ThinkPad T450s, MATE
+    ryzen-gaming.scm         FORMED: cyberia (Ryzen 3700X gaming), KDE
+    nvidia-crt.scm           FORMED: old NVIDIA desktop + CRT, MATE
+    alienware-r15.scm        FORMED: Alienware laptop, KDE, NVIDIA
+  services/                  custom system-level services (none yet)
+  packages/                  custom package definitions (none yet)
+  home/
+    ajbeckett.scm            FORMED: ajbeckett's Guix Home
+    services/                custom home services (none yet)
+files/                       dotfiles deployed as-is into $HOME
 tests/
   transforms-test.scm        pipeline checks (make check)
 Makefile                     check / build / vm / home targets
@@ -127,10 +130,10 @@ DOCUMENTATION.md             this file
 
 | Machine | Formed config | Desktop | Kernel | Graphics | Notes |
 |---|---|---|---|---|---|
-| Lenovo ThinkPad T450s | `systems/thinkpad-t450s.scm` | MATE | linux-libre | Intel HD 5500 | Laptop, light. Wi-Fi on, LUKS + hibernate, see §4.1 |
-| Ryzen 3700X desktop, 32 GiB DDR4 CL17 @ 3600 MHz | `systems/ryzen-gaming.scm` | KDE Plasma, Wayland | nonguix `linux` | Radeon | Gaming PC, host `cyberia`. No Wi-Fi, no Bluetooth. LUKS + zram |
-| Old desktop, NVIDIA GTX 1060 | `systems/nvidia-crt.scm` | MATE | nonguix `linux` | NVIDIA proprietary, nvda-580 | Sony Trinitron CRT, X11 only. No Wi-Fi, no Bluetooth. LUKS, no swap |
-| Alienware laptop (believed r15) | `systems/alienware-r15.scm` | KDE Plasma, Wayland | nonguix `linux` | NVIDIA proprietary, nvda-580 | Same driver branch as the GTX 1060 desktop. Wi-Fi on, LUKS + hibernate |
+| Lenovo ThinkPad T450s | `config/systems/thinkpad-t450s.scm` | MATE | linux-libre | Intel HD 5500 | Laptop, light. Wi-Fi on, LUKS + hibernate, see §4.1 |
+| Ryzen 3700X desktop, 32 GiB DDR4 CL17 @ 3600 MHz | `config/systems/ryzen-gaming.scm` | KDE Plasma, Wayland | nonguix `linux` | Radeon | Gaming PC, host `cyberia`. No Wi-Fi, no Bluetooth. LUKS + zram |
+| Old desktop, NVIDIA GTX 1060 | `config/systems/nvidia-crt.scm` | MATE | nonguix `linux` | NVIDIA proprietary, nvda-580 | Sony Trinitron CRT, X11 only. No Wi-Fi, no Bluetooth. LUKS, no swap |
+| Alienware laptop (believed r15) | `config/systems/alienware-r15.scm` | KDE Plasma, Wayland | nonguix `linux` | NVIDIA proprietary, nvda-580 | Same driver branch as the GTX 1060 desktop. Wi-Fi on, LUKS + hibernate |
 
 All four share: Adelaide timezone, `en_AU.utf8`, `us` keyboard,
 user `ajbeckett`, the hardened security base (§5), hardened SSH
@@ -180,7 +183,7 @@ nonguix channel and the standard (non-libre) Linux kernel
 out of this GPU on Guix; see §6.
 
 Steam is included, via `(with-steam)` from
-`(functional-os nonguix)`. Steam is non-free, and in nonguix it
+`(config nonguix)`. Steam is non-free, and in nonguix it
 runs in a Guix container: games install under
 `~/.local/share/guix-sandbox-home`, and an extra drive for a
 Steam library can be shared in with
@@ -197,7 +200,7 @@ the same as on the other machines.
 
 Plasma 6 defaults to Wayland, and this config follows it:
 SDDM runs with `display-server "wayland"` (the KDE profile in
-`(functional-os desktop)`), like the Alienware. That path is
+`(config desktop)`), like the Alienware. That path is
 unverified on this GPU until the VM / first-boot test — if the
 login screen is blank or the session unstable, X11 is the
 fallback (§14).
@@ -356,7 +359,7 @@ therefore list no stock git — git is already there, LibreSSL-built.
 SSH is on every machine, hardened and key-only: no password
 authentication, no root login with a password, no empty
 passwords, no X11 forwarding. The public key lives in the
-repo, in `(functional-os users)` as `%ajbeckett-ssh-key`, and
+repo, in `(config users)` as `%ajbeckett-ssh-key`, and
 each formed config wires it into the user with
 `(make-user %user-name #:authorized-keys (list
 %ajbeckett-ssh-key))`. A public key is meant to be shared, so
@@ -399,14 +402,14 @@ than hiding the non-free parts.
 The mechanism is kept separate on purpose: everything non-free
 comes from the nonguix channel, introduced in exactly one file
 (`channels.scm`), and used through exactly one module
-(`(functional-os nonguix)`). A FOSS-only machine never loads
+(`(config nonguix)`). A FOSS-only machine never loads
 that module. nonguix is unofficial, has no security team of its
 own, and its substitutes come from `substitutes.nonguix.org` —
 that is part of the tradeoff, not a footnote to skip.
 
 XLibre is a second, separate case of the same shape — not in
 Guix at all, used through exactly one module
-(`(functional-os xlibre)`) — but with a different ending:
+(`(config xlibre)`) — but with a different ending:
 rather than trusting a third-party channel that could not be
 verified, Anthony packages it himself. XLibre is free
 software, so our own channel (`~/Projects/guix-xlibre`, its
@@ -434,7 +437,7 @@ pipeline. Nothing else in the config needs to move.
   and a good fit for a 2015 laptop and an old desktop.
 - **No GNOME.** There is no GNOME anywhere in this project, on
   purpose. The earlier skeleton's GNOME example
-  (`systems/desktop.scm`) has been deleted, not kept as an
+  (`config/systems/desktop.scm`) has been deleted, not kept as an
   alternative.
 
 SDDM is the login manager on **every** machine (Anthony,
@@ -515,7 +518,7 @@ supports (NVIDIA v570 and newer, so the 580 branch) without
 need a build option this channel does not enable; neither
 MATE machine needs them.
 
-What is ready: the channel repo, `(functional-os xlibre)`
+What is ready: the channel repo, `(config xlibre)`
 defining `(with-xlibre)`, and `channels.scm` carrying our
 channel entry, commented out. What is not done: the packages
 have never been built — there is no Guix on the machine they
@@ -529,7 +532,7 @@ uncomment the channel in `channels.scm` (adjusting the
 `file://` path), run `guix pull`, `guix build xlibre-server
 xlibre-input-libinput`, fix whatever the inherited build
 flags trip over, test a MATE config in a VM, then add
-`(functional-os xlibre)` to the MATE formed configs' imports
+`(config xlibre)` to the MATE formed configs' imports
 and uncomment their `(with-xlibre)` lines. Until then the
 MATE machines run stock Xorg. That is a deliberate, visible
 staging — not a silent fallback.
@@ -539,7 +542,7 @@ staging — not a silent fallback.
 ### 8.1 Encryption: LUKS everywhere
 
 Every machine's root file system lives in a LUKS volume
-(`(with-luks-root)` in `(functional-os storage)`). The EFI
+(`(with-luks-root)` in `(config storage)`). The EFI
 partition stays unencrypted, as it must — GRUB needs to read
 it before anything is unlocked.
 
@@ -588,7 +591,7 @@ needs do not matter enough to spend a disk partition on.
 
 Root is btrfs on every machine, on the LUKS volume, in a
 flat openSUSE-style layout (`(with-btrfs-layout)` in
-`(functional-os storage)`):
+`(config storage)`):
 
 ```
 top level (btrfs pool, labelled "guix-root", on /dev/mapper/cryptroot)
@@ -651,11 +654,11 @@ actually booted it.
 ## 9. Containers: Podman, Distrobox, Flatpak
 
 Every machine gets rootless Podman (`(with-podman)` in
-`(functional-os containers)`), following the Guix manual:
+`(config containers)`), following the Guix manual:
 subordinate UIDs/GIDs for `ajbeckett`, plus the iptables
 service Podman needs to share container ports. The user also
 needs the `cgroup` supplementary group, which
-`(functional-os users)` adds by default. Rootless Podman
+`(config users)` adds by default. Rootless Podman
 needs unprivileged user namespaces — this project
 deliberately does not disable them (§5.5), partly because
 disabling them would break the Guix daemon itself.
@@ -678,7 +681,7 @@ the whole setup.
 ## 10. Packages: the software-engineer set
 
 One package set on all four machines, as three transforms
-in `(functional-os packages)` plus the per-config list:
+in `(config packages)` plus the per-config list:
 
 - **Browser:** Librewolf, not Firefox — Guix 1.5 ships
   Librewolf 140, and it is the one Anthony asked for.
@@ -706,7 +709,7 @@ in `(functional-os packages)` plus the per-config list:
 
 The home environment is the same functional idea one level
 down: pipelines of `home-environment -> home-environment`
-functions, in `(functional-os home)`, formed with
+functions, in `(config home)`, formed with
 `(form-home ...)`. Same rules — one transform changes as
 little as possible, profiles are composed transforms, a
 formed home is a pipeline plus the bare minimum
@@ -718,19 +721,19 @@ that as the `%dotfiles-repo` variable and passes the
 dotfiles directory as an absolute path under it, so
 `guix home` does not depend on the working directory.
 
-`homes/ajbeckett.scm` is the formed home for every machine:
+`config/home/ajbeckett.scm` is the formed home for every machine:
 bash managed by Guix Home (so its scripts get sourced
 properly — managing the shell anywhere else is how you end
 up sourcing things by hand), and dotfiles from
-`~/Projects/Guix/homes/dotfiles/` in `plain` layout, meaning
+`~/Projects/Guix/files/` in `plain` layout, meaning
 the tree is installed as-is into `$HOME` on reconfigure:
 
 ```
-make home          # guix home -L . reconfigure homes/ajbeckett.scm
+make home          # guix home -L . reconfigure config/home/ajbeckett.scm
 make home-build    # build without installing
 ```
 
-`homes/dotfiles/` is empty except for its README right now —
+`files/` is empty except for its README right now —
 no dotfiles of Anthony's were available to put in it. Drop
 files in there, mirroring `$HOME`, and reconfigure; Guix
 Home backs up anything already there that would clash.
@@ -816,7 +819,7 @@ it should be its own project, not a line in these configs.
 
 ## 12. How to add a machine
 
-1. Copy the closest `systems/*.scm` file.
+1. Copy the closest `config/config/systems/*.scm` file.
 2. Change the pipeline: host name, disk, desktop, hardware
    transforms, security variant. Do not edit a shared module
    to fit one machine — if it is machine-specific, it is a
@@ -827,30 +830,30 @@ it should be its own project, not a line in these configs.
    matching module, then use it in the pipeline. Do not inline
    an `(operating-system (inherit os) ...)` literal in a formed
    config — that is how the pipeline rots back into a monolith.
-4. Test it in a VM first: `guix system -L . vm systems/<name>.scm`.
+4. Test it in a VM first: `guix system -L . vm config/systems/<name>.scm`.
 5. Add a row to the table in §4 and a short section, so the next
    person (you, in six months) knows why that machine is the
    way it is.
 
 ## 13. How to use it
 
-From the repo root, so `-L .` puts `(functional-os ...)` on
+From the repo root, so `-L .` puts `(config ...)` on
 Guix's load path:
 
 ```sh
 # Check a config builds (no changes to the machine):
-guix system -L . build systems/ryzen-gaming.scm
+guix system -L . build config/systems/ryzen-gaming.scm
 
 # Try it in a VM first — do this before reconfiguring:
-guix system -L . vm systems/ryzen-gaming.scm
+guix system -L . vm config/systems/ryzen-gaming.scm
 
 # Apply it for real:
-sudo guix system -L . reconfigure systems/ryzen-gaming.scm
+sudo guix system -L . reconfigure config/systems/ryzen-gaming.scm
 # (doas, once OpenDoas is the way you elevate: see §5.2)
 
 # Set up the home environment the same way:
 make home
-# (guix home -L . reconfigure homes/ajbeckett.scm)
+# (guix home -L . reconfigure config/home/ajbeckett.scm)
 
 # Run the pipeline tests:
 make check
@@ -876,7 +879,7 @@ draft had a truncated 39-character commit here; that would
 have made `guix pull` fail channel authentication, and it is
 now fixed.) If `guix pull` ever complains about channel
 authentication, re-check the README before trusting any other
-copy. Machines that never import `(functional-os nonguix)` do
+copy. Machines that never import `(config nonguix)` do
 not need nonguix at all, but the channel file is shared, so
 they will pull it anyway — that is a known wart, and the fix
 is per-machine channel files, not a reason to hide the

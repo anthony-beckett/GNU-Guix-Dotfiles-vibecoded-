@@ -23,15 +23,15 @@
              (gnu services xorg)
              (gnu services linux)
              (gnu services containers)
-             (functional-os core)
-             (functional-os identity)
-             (functional-os services)
-             (functional-os users)
-             (functional-os packages)
-             (functional-os desktop)
-             (functional-os storage)
-             (functional-os containers)
-             (functional-os home))
+             (config core)
+             (config identity)
+             (config services)
+             (config users)
+             (config packages)
+             (config desktop)
+             (config storage)
+             (config containers)
+             (config home))
 
 ;;; Guix does not export the sddm-configuration-* or
 ;;; bluetooth-configuration-* accessors (verified 2026-12-13),
@@ -46,7 +46,7 @@
           (eq? (service-kind service) type))
         (operating-system-services os)))
 
-(test-begin "functional-os")
+(test-begin "config")
 
 (test-assert "the bare minimum is an operating-system"
   (operating-system? %bare-minimum-os))
@@ -215,4 +215,4 @@
               (xorg-configuration-extra-config
                (service-value extension))))))
 
-(test-end "functional-os")
+(test-end "config")
