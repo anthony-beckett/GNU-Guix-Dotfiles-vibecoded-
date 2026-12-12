@@ -18,8 +18,9 @@ operating-system definition.
   (use-nonguix-kernel)
   with-kde-desktop
   (with-hardened-base #:gaming? #t)
-  (add-user (make-user %user-name   ; "ajbeckett"
-                       #:authorized-keys (list %ajbeckett-ssh-key))))
+  (with-hardened-ssh
+   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
+  (add-user (make-user %user-name)))   ; "ajbeckett"
 ```
 
 `form` starts from `%bare-minimum-os` (host name, bootloader, a root

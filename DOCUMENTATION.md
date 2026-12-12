@@ -20,9 +20,9 @@ operating-system definition:
   (use-nonguix-kernel)
   with-kde-desktop
   (with-hardened-base #:gaming? #t)
-  (with-hardened-ssh)
-  (add-user (make-user %user-name   ; "ajbeckett"
-                       #:authorized-keys (list %ajbeckett-ssh-key))))
+  (with-hardened-ssh
+   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
+  (add-user (make-user %user-name)))   ; "ajbeckett"
 ```
 
 `form` starts from `%bare-minimum-os` and applies each transform
@@ -360,9 +360,12 @@ SSH is on every machine, hardened and key-only: no password
 authentication, no root login with a password, no empty
 passwords, no X11 forwarding. The public key lives in the
 repo, in `(config users)` as `%ajbeckett-ssh-key`, and
-each formed config wires it into the user with
-`(make-user %user-name #:authorized-keys (list
-%ajbeckett-ssh-key))`. A public key is meant to be shared, so
+each formed config wires it into the SSH service with
+`(with-hardened-ssh #:authorized-keys (list (list
+%user-name %ajbeckett-ssh-key)))` — authorized keys belong
+to `openssh-configuration`, not to the user account (Guix's
+`user-account` record has no such field; that was a bug here
+until 2026-12-13). A public key is meant to be shared, so
 keeping it in the repo is fine — the private key never goes
 anywhere near this project. With password authentication off
 there is no fallback login, so the key must be in place before

@@ -102,11 +102,11 @@
  ;; SSH is included, hardened and key-only, so you can reach
  ;; this machine from the laptop.
  (with-hardened-base #:gaming? #t)
- (with-hardened-ssh)
+ (with-hardened-ssh
+  #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
 
  ;; --- users -------------------------------------------------------------
- (add-user (make-user %user-name
-                      #:authorized-keys (list %ajbeckett-ssh-key)))
+ (add-user (make-user %user-name))
 
  ;; --- containers ---------------------------------------------------------
  ;; Rootless Podman (Distrobox runs on top of it), plus Flatpak

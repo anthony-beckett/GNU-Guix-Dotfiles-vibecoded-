@@ -29,12 +29,12 @@
                      (comment name)
                      (group "users")
                      (home-directory (string-append "/home/" name))
-                     (authorized-keys '())
                      (supplementary-groups '("wheel" "netdev" "audio"
                                              "video" "dialout" "cgroup")))
   "Build a user-account for NAME.
-AUTHORIZED-KEYS is a list of file-like objects holding SSH
-public keys -- pass (list %ajbeckett-ssh-key) for ajbeckett.
+SSH authorized keys do not live on the user account -- Guix's
+user-account record has no such field.  They go to
+(with-hardened-ssh) in (config security) instead.
 Supplementary groups default to the usual desktop set, plus
 \"dialout\" (serial ports, for Arduino work) and \"cgroup\"
 (rootless Podman needs it).  Laptops add \"lp\" on top, for
@@ -46,5 +46,4 @@ list for a server user."
    (comment comment)
    (group group)
    (home-directory home-directory)
-   (authorized-keys authorized-keys)
    (supplementary-groups supplementary-groups)))

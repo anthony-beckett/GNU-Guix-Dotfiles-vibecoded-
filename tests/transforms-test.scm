@@ -29,6 +29,7 @@
              (config users)
              (config packages)
              (config desktop)
+             (config security)
              (config storage)
              (config containers)
              (config home))
@@ -148,11 +149,18 @@
                      (operating-system-swap-devices os))))
     (and swap #t)))
 
-(test-assert "make-user carries authorized keys"
-  (let ((user (make-user "ajbeckett"
-                         #:authorized-keys (list %ajbeckett-ssh-key))))
-    (equal? (list %ajbeckett-ssh-key)
-            (user-account-authorized-keys user))))
+(test-assert "with-hardened-ssh carries authorized keys"
+  (let* ((os (form (with-hardened-ssh
+                    #:authorized-keys
+                    (list (list "ajbeckett" %ajbeckett-ssh-key)))))
+         (service (find (lambda (service)
+                          (eq? (service-kind service)
+                               openssh-service-type))
+                        (operating-system-services os))))
+    (and service
+         (equal? (list (list "ajbeckett" %ajbeckett-ssh-key))
+                 (openssh-configuration-authorized-keys
+                  (service-value service))))))
 
 (test-assert "with-btrfs-layout splits root into subvolumes"
   (let* ((os (form (with-luks-root) (with-btrfs-layout)))

@@ -224,12 +224,18 @@ by default, allow loopback, established/related, ICMP, and SSH."
 ;;; password, no empty passwords, no X11 forwarding.  Do not add
 ;;; this together with (with-ssh) -- this is the SSH service.
 
-(define* (with-hardened-ssh #:key (port 22))
-  "Return a transform adding a hardened OpenSSH server on PORT."
+(define* (with-hardened-ssh #:key (port 22) (authorized-keys '()))
+  "Return a transform adding a hardened OpenSSH server on PORT.
+AUTHORIZED-KEYS is openssh-configuration's authorized-keys: a
+list of (user key-file ...) entries, e.g.
+  (list (list \"ajbeckett\" %ajbeckett-ssh-key))
+Key-only means key-only: with no keys here, nobody can log in
+over SSH at all."
   (add-service
    (service openssh-service-type
             (openssh-configuration
              (port-number port)
+             (authorized-keys authorized-keys)
              (password-authentication? #f)
              (permit-root-login 'prohibit-password)
              (allow-empty-passwords? #f)

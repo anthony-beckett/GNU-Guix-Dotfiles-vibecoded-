@@ -107,14 +107,14 @@
 
  ;; --- security ---------------------------------------------------------
  ;; Full hardened base, plus hardened SSH (key-only -- the key
- ;; is in (config users), wired into the user below).
+ ;; is in (config users), wired in below).
  ;; The firewall already allows inbound SSH.
  (with-hardened-base)
- (with-hardened-ssh)
+ (with-hardened-ssh
+  #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
 
  ;; --- users -------------------------------------------------------------
  (add-user (make-user %user-name
-                      #:authorized-keys (list %ajbeckett-ssh-key)
                       #:supplementary-groups
                       '("wheel" "netdev" "audio" "video"
                         "dialout" "cgroup" "lp")))

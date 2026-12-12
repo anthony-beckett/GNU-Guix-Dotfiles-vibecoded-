@@ -97,13 +97,13 @@
 
  ;; --- security ---------------------------------------------------------
  ;; Full hardened base, plus hardened SSH (key-only -- the key
- ;; is in (config users), wired into the user below).
+ ;; is in (config users), wired in below).
  (with-hardened-base)
- (with-hardened-ssh)
+ (with-hardened-ssh
+  #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
 
  ;; --- users -------------------------------------------------------------
- (add-user (make-user %user-name
-                      #:authorized-keys (list %ajbeckett-ssh-key)))
+ (add-user (make-user %user-name))
 
  ;; --- containers ---------------------------------------------------------
  ;; Rootless Podman (Distrobox runs on top of it), plus Flatpak
