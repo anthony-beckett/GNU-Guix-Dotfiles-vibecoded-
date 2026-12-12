@@ -3,6 +3,7 @@
 (define-module (config packages)
   #:use-module (gnu)
   #:use-module (gnu system)
+  #:use-module (gnu packages)
   #:export (add-packages
             add-package
             with-dev-tools

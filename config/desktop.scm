@@ -38,7 +38,10 @@
   "Return a transform replacing the service list with
 %desktop-services -- the set Guix itself recommends for a machine
 with a graphical display (dbus, elogind, NetworkManager, etc.).
-Apply this before adding a desktop environment."
+Apply this before adding a desktop environment -- and before
+every other service-adding transform: this REPLACES the service
+list wholesale, so anything added earlier in the pipeline
+(security transforms included) is silently discarded."
   (lambda (os)
     (operating-system (inherit os)
       (services %desktop-services))))
@@ -92,21 +95,28 @@ For a hardened server, use (with-hardened-ssh) from
                          (port-number port)))))
 
 (define (with-dhcp)
-  "Return a transform adding a DHCP client (dhcpcd)."
+  "Return a transform adding a DHCP client (dhcpcd).
+Warning: %desktop-services already includes NetworkManager, so
+applying this after a desktop profile means two network
+managers fighting.  It is for a non-desktop config."
   (add-service (service dhcpcd-service-type)))
 
 (define (without-bluetooth)
-  "Return a transform removing the Bluetooth service.
-%desktop-services includes bluetooth-service-type, so a machine
-that does not need Bluetooth must remove it explicitly -- not
-adding it is not enough.  Apply this after the desktop profile,
-so the service is there to be removed.  If the service is not
-present, remove-service simply removes nothing."
+  "Return a transform removing the Bluetooth service, if present.
+The 1.5.0 manual never actually says %desktop-services includes
+bluetooth-service-type, so this may be removing nothing -- which
+is safe either way.  Apply after the desktop profile."
   (remove-service bluetooth-service-type))
 
 (define (with-hardened-bluetooth)
-  "Return a transform hardening the Bluetooth service that
-%desktop-services already includes.  For the laptops, which
+  "Return a transform adding a hardened Bluetooth service.
+Remove-then-add, deliberately: the 1.5.0 manual never says
+%desktop-services includes bluetooth-service-type, and a
+modify-services clause for an absent service is a silent
+no-op -- the laptops would get no Bluetooth at all and nobody
+would notice until pairing failed.  This way the service is
+there, hardened, whether or not the desktop profile brought
+one.  For the laptops, which
 need Bluetooth, but as locked down as BlueZ allows:
   - the adapter is NOT powered on at boot (auto-enable? #f) --
     turn it on only when you are about to pair something;
@@ -115,21 +125,19 @@ need Bluetooth, but as locked down as BlueZ allows:
   - always-pairable? #f -- pairing only with an agent running;
   - privacy 'network/on -- only accept advertising from peers
     using private addresses.
-Apply this after the desktop profile, so the service is there
-to be reconfigured.  The user also needs the \"lp\" group to
-reach BlueZ over D-Bus -- see (config users), and the
-laptop formed configs, which add it."
-  (lambda (os)
-    (operating-system (inherit os)
-      (services (modify-services (operating-system-services os)
-                  (bluetooth-service-type config =>
-                    (bluetooth-configuration
-                     (inherit config)
-                     (auto-enable? #f)
-                     (discoverable-timeout 0)
-                     (always-pairable? #f)
-                     (pairable-timeout 0)
-                     (privacy 'network/on))))))))
+Apply this after the desktop profile.  The user also needs
+the \"lp\" group to reach BlueZ over D-Bus -- see
+(config users), and the laptop formed configs, which add it."
+  (compose-transforms
+   (remove-service bluetooth-service-type)
+   (add-service
+    (service bluetooth-service-type
+             (bluetooth-configuration
+              (auto-enable? #f)
+              (discoverable-timeout 0)
+              (always-pairable? #f)
+              (pairable-timeout 0)
+              (privacy 'network/on))))))
 
 (define (with-crt-monitor)
   "Return a transform configuring X for a CRT monitor.

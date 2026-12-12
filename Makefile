@@ -1,6 +1,7 @@
 # Functional Guix system configuration.
 #
-#   make check          run the pipeline tests (needs Guix / Guile)
+#   make check          run the pipeline tests (via guix shell, so
+#                       (gnu ...) modules resolve)
 #   make build          build all four formed configs
 #   make vm             build a VM image of the ThinkPad config
 #   make build-<name>   build one formed config, e.g. make build-ryzen-gaming
@@ -15,7 +16,7 @@ SYSTEMS = thinkpad-t450s ryzen-gaming nvidia-crt alienware-r15
 .PHONY: check build vm home home-build $(addprefix build-,$(SYSTEMS))
 
 check:
-	$(GUILE) -L . tests/transforms-test.scm
+	$(GUIX) shell guile guix -- guile -L . tests/transforms-test.scm
 
 build: $(addprefix build-,$(SYSTEMS))
 

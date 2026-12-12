@@ -13,6 +13,8 @@
              (srfi srfi-13)
              (srfi srfi-64)
              (gnu)
+             (gnu packages)
+             (rnrs records procedural)
              (gnu system)
              (gnu system file-systems)
              (gnu home)

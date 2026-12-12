@@ -15,7 +15,7 @@
 
 (define %ajbeckett-ssh-key
   (plain-file "id_ed25519.pub"
-              "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO+K/38MrQkVsrOGNdtNukPfdtLEeUeyBlNahkacarDz"))
+              "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO+K/38MrQkVsrOGNdtNukPfdtLEeUeyBlNahkacarDz\n"))
 
 (define (add-user account)
   "Return a transform adding the user-account ACCOUNT."
@@ -38,7 +38,11 @@ user-account record has no such field.  They go to
 Supplementary groups default to the usual desktop set, plus
 \"dialout\" (serial ports, for Arduino work) and \"cgroup\"
 (rootless Podman needs it).  Laptops add \"lp\" on top, for
-Bluetooth -- see the laptop formed configs.  Pass
+Bluetooth -- see the laptop formed configs.  wheel/netdev/
+audio/video are the manual's own example set; dialout, cgroup
+and lp are assumed provided by %base-groups or the relevant
+services -- verify with `getent group` at first boot, because
+a supplementary group that does not exist fails activation.  Pass
 #:supplementary-groups '() for a plain account, or a different
 list for a server user."
   (user-account

@@ -20,7 +20,15 @@
 ;;; (see the security module's header comment -- disabling them
 ;;; would break the Guix daemon itself).  The iptables service
 ;;; sits alongside the nftables firewall; it is there for
-;;; Podman port forwarding, with a default (empty) ruleset.
+;;; Podman port forwarding.  Its default ruleset is
+;;; accept-all, NOT empty (manual, iptables-configuration) --
+;;; the manual's own Podman example does exactly this, but be
+;;; aware two firewall systems are live and Podman writes its
+;;; own iptables rules; whether they interact badly with the
+;;; nftables default-drop input chain is a first-boot check,
+;;; not a settled fact.  Prerequisites (dbus, elogind, a DHCP
+;;; client) come from the desktop profile in every formed
+;;; config here; with-podman does not provide them itself.
 
 (define-module (config containers)
   #:use-module (gnu)

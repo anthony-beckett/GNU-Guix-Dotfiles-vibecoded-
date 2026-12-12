@@ -287,12 +287,12 @@ only.
 
 | Measure | Mechanism | Cost |
 |---|---|---|
-| OpenDoas instead of sudo | `opendoas-service-type`, rule `permit :wheel`, password required, no nopass rules | None. doas is ~400 lines; sudo is ~200,000 |
+| OpenDoas instead of sudo | Our own `with-opendoas` (no opendoas service exists in Guix 1.5.0): `/etc/doas.conf` via `etc-service-type`, setuid `doas` privileged program, rule `permit :wheel`, password required, no nopass rules | None. doas is ~400 lines; sudo is ~200,000 |
 | sudo disabled | `without-sudo` removes sudo/sudoedit from setuid privileged programs, so sudo cannot run | None |
 | Hardened kernel args | `slab_nomerge`, `randomize_kstack_offset=on`, `page_alloc.shuffle=1`, `init_on_alloc=1`, `init_on_free=1`, `vsyscall=none`, on top of `%default-kernel-arguments` | `init_on_alloc=1` is the only one with a measurable cost, and it is small |
 | Hardened sysctl | dmesg/kptr restriction, Yama ptrace scope 1, unprivileged BPF disabled, BPF JIT hardening, io_uring disabled (non-gaming only), reverse-path filtering, TCP syncookies, no IP forwarding, protected hardlinks/symlinks, `fs.suid_dumpable=0`, `perf_event_paranoid=3` | Negligible, except where noted |
 | Firewall | nftables, default-deny inbound; loopback, established/related, ICMP allowed; SSH (22) the only inbound port | None |
-| Hardened SSH | Key-only: no password authentication, no root login with a password, no empty passwords, no X11 forwarding | None, but you must have a key set up first |
+| Hardened SSH | Key-only: no password authentication, no root login at all, no empty passwords, no X11/agent/TCP forwarding | None, but you must have a key set up first |
 | LibreSSL tools | git, curl, wget rebuilt against LibreSSL; `libressl` package in the profile | Rebuilds of three tools, once |
 
 ### 5.2 OpenDoas
@@ -309,15 +309,16 @@ Members of `wheel` may run anything, with a password. Nothing
 else. There are deliberately no `nopass` rules anywhere — not
 even for `halt` / `reboot`.
 
-**Version note.** Guix gained an official `opendoas-service-type`
-(in `(gnu services admin)`) only recently. If your Guix is older
-than that, `with-opendoas` will fail to load. The fallback is
-the custom service from the System Crafters forum: a service
-type extending `privileged-program-service-type` (setuid `doas`),
-`profile-service-type` (the `opendoas` package), and
-`special-files-service-type` (writing `/etc/doas.conf`). That
-is more code for the same result; prefer the official service
-once your Guix has it.
+**No official service.** The Guix 1.5.0 manual contains no
+opendoas service at all — zero matches for "doas" (checked
+2026-12-13; an earlier version of this document wrongly claimed
+one existed in `(gnu services admin)`). So `with-opendoas` is
+ours, built from documented pieces: `/etc/doas.conf` via
+`etc-service-type`, the `opendoas` package in the profile, and
+a setuid `privileged-program` for the doas binary. The binary
+path `/bin/doas` is conventional but unverified against the
+package; check `which doas` after the first reconfigure. If a
+future Guix ships an official service, prefer it.
 
 **sudo is not fully gone.** `without-sudo` removes sudo from
 the setuid programs, so it cannot run, but Guix still puts the
@@ -899,19 +900,29 @@ key fingerprint (it ships as a placeholder template).
 
 Honest list, not a disclaimer to skip:
 
-- **Nothing here has been built on Guix yet.** There is no
-  Guix or Guile on the machine this was written on. Parenthesis
-  balance was checked, and the Guix APIs used were checked
-  against the Guix manual and the nonguix README
-  (`plasma-desktop-service-type`, `mate-desktop-service-type`,
-  `sddm-service-type`, `opendoas-service-type`,
-  `nftables-service-type`, `sysctl-service-type`,
-  `package-input-rewriting` with LibreSSL, nonguix kernel /
-  firmware / NVIDIA transformation, `zram-device-service-type`,
-  `rootless-podman-service-type` with `subid-range`,
-  `bluetooth-configuration`, LUKS `mapped-device` /
-  `swap-space` / `resume=`, `home-environment` and the
-  home dotfiles service). The real test is
+- **First evaluation found real bugs; a full manual audit
+  followed (2026-12-13).** Nothing here was built on Guix
+  before Anthony first evaluated it, and that surfaced, in
+  order: `mapped-device`'s singular `target` field rejected
+  (the 1.5.0 manual still documents it), and an invented
+  `authorized-keys` field on `user-account`. The whole config
+  was then audited module by module against the 1.5.0 manual,
+  which additionally found: no opendoas service exists in
+  1.5.0 (now implemented from documented pieces), the setuid
+  API used by `without-sudo` did not exist (rewritten as
+  privileged-program filtering), `specification->package`
+  used without importing `(gnu packages)`, the `/gnu`
+  subvolume not marked `needed-for-boot?`, `noatime` in
+  `options` instead of `flags`, dotfiles resolved relative to
+  the wrong directory, and Bluetooth hardening that could
+  silently no-op. All fixed; parenthesis balance re-checked.
+  Still unverified until run on Guix: package names
+  (`specification->package` fails at evaluation on a wrong
+  name), the `opendoas` package's binary path, whether
+  `dialout`/`cgroup`/`lp` groups exist (`getent group`),
+  whether `%desktop-services` contains Bluetooth, the Breeze
+  SDDM theme's presence, iptables-vs-nftables interaction,
+  and everything below. The real test is
   `guix system -L . vm` on each of the four configs, on Guix.
 - **OpenDoas service version.** The official service is recent
   (Guix 1.5 / devel). On an older Guix it will fail to load;

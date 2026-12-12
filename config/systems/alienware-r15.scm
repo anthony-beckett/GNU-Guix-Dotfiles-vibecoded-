@@ -9,9 +9,9 @@
 ;;; this file.  Encrypted root and encrypted swap, with
 ;;; hibernation.
 ;;;
-;;;   guix system -L . build systems/alienware-r15.scm
-;;;   guix system -L . vm systems/alienware-r15.scm
-;;;   guix system -L . reconfigure systems/alienware-r15.scm
+;;;   guix system -L . build config/systems/alienware-r15.scm
+;;;   guix system -L . vm config/systems/alienware-r15.scm
+;;;   guix system -L . reconfigure config/systems/alienware-r15.scm
 ;;;
 ;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
 ;;; root file system must be labelled "guix-root" and the EFI

@@ -51,7 +51,6 @@
   #:use-module (gnu system uuid)
   #:use-module (gnu services linux)
   #:use-module (srfi srfi-1)
-  #:use-module (config core)
   #:use-module (config services)
   #:export (%btrfs-layout
             with-luks-root
@@ -200,15 +199,19 @@ needed -- zram is RAM, and you cannot hibernate to RAM."
     ("@snapshots" . "/.snapshots")))
 
 (define* (with-btrfs-layout #:key (layout %btrfs-layout)
-                             (options "compress=zstd,noatime"))
+                             (options "compress=zstd"))
   "Return a transform replacing the root file system with a
 btrfs subvolume layout (see %btrfs-layout).  The \"/\" entry
 becomes btrfs on the same device it already had -- normally
 /dev/mapper/cryptroot after (with-luks-root) -- with
 \"subvol=@\"; every other entry in LAYOUT becomes a btrfs
 file system on the same device, with \"subvol=<name>\".
-OPTIONS (compression and atime behaviour) is appended to
-every subvolume's options.  Apply after (with-luks-root),
+OPTIONS (compression) is appended to every subvolume's
+options; noatime goes in the flags field, where the manual
+says file-system-independent mount options belong.  @gnu is
+needed-for-boot? -- the store must be mounted in the initrd,
+or the system comes up with an empty /gnu.  check? is off:
+btrfs check is an offline tool, not a boot-time fsck.  Apply after (with-luks-root),
 and only once the subvolumes exist on the disk -- see the
 header comment for the install-time commands."
   (lambda (os)
@@ -228,13 +231,22 @@ header comment for the install-time commands."
         (file-systems
          (append (list (file-system (inherit root)
                          (type "btrfs")
-                         (options (subvolume-options "@"))))
+                         (options (subvolume-options "@"))
+                         (flags (cons 'no-atime
+                                      (file-system-flags root)))
+                         (needed-for-boot? #t)
+                         (check? #f)))
                  (map (lambda (entry)
                         (file-system
                          (device device)
                          (mount-point (cdr entry))
                          (type "btrfs")
                          (options (subvolume-options (car entry)))
+                         (flags '(no-atime))
+                         (needed-for-boot?
+                          (string=? (car entry) "@gnu"))
+                         (create-mount-point? #t)
+                         (check? #f)
                          (dependencies dependencies)))
                       (remove (lambda (entry)
                                 (string=? (cdr entry) "/"))

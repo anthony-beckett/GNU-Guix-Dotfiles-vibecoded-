@@ -37,5 +37,4 @@
  ;; $HOME.  It is empty except for its README right now -- drop
  ;; your files in there (see files/README.md) and
  ;; reconfigure.
- (with-home-dotfiles
-  #:directory (string-append %dotfiles-repo "/files")))
+ (with-home-dotfiles #:source-directory %dotfiles-repo))

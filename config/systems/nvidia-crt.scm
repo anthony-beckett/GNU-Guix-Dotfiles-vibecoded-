@@ -6,9 +6,9 @@
 ;;; needs a real modeline.  Encrypted root; no swap, no zram --
 ;;; the CPU is too weak for compression to be a win.
 ;;;
-;;;   guix system -L . build systems/nvidia-crt.scm
-;;;   guix system -L . vm systems/nvidia-crt.scm
-;;;   guix system -L . reconfigure systems/nvidia-crt.scm
+;;;   guix system -L . build config/systems/nvidia-crt.scm
+;;;   guix system -L . vm config/systems/nvidia-crt.scm
+;;;   guix system -L . reconfigure config/systems/nvidia-crt.scm
 ;;;
 ;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
 ;;; root file system must be labelled "guix-root" and the EFI

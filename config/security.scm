@@ -15,11 +15,12 @@
 ;;;    rewrite the TLS library only for a small list of user-facing
 ;;;    tools (git, curl, wget) via package-input-rewriting -- the
 ;;;    exact mechanism the Guix manual itself documents.
-;;;  * OpenDoas: Guix gained an official opendoas-service-type
-;;;    only recently (in (gnu services admin), Guix 1.5 / devel).
-;;;    If your Guix is older than that, with-opendoas will fail
-;;;    to load and you need the custom-service version documented
-;;;    in DOCUMENTATION.md instead.
+;;;  * OpenDoas: the Guix 1.5.0 manual has no opendoas service
+;;;    at all (checked 2026-12-13 -- zero matches for "doas").
+;;;    So with-opendoas below is ours: an /etc/doas.conf via
+;;;    etc-service-type, the opendoas package in the profile,
+;;;    and a setuid privileged-program for the doas binary.
+;;;    If a future Guix ships an official service, prefer it.
 ;;;  * Nothing here is a substitute for full-disk encryption or
 ;;;    for keeping the system updated.  Those are separate
 ;;;    decisions, in DOCUMENTATION.md.
@@ -27,12 +28,11 @@
 (define-module (config security)
   #:use-module (gnu)
   #:use-module (gnu system)
-  #:use-module (gnu system setuid)
+  #:use-module (gnu packages)
   #:use-module (gnu packages admin)
   #:use-module (gnu packages tls)
-  #:use-module (gnu services admin)
+  #:use-module (gnu services)
   #:use-module (gnu services base)
-  #:use-module (gnu services linux)
   #:use-module (gnu services sysctl)
   #:use-module (gnu services networking)
   #:use-module (gnu services ssh)
@@ -73,8 +73,8 @@
     ("net.ipv4.tcp_syncookies" . "1")
     ("net.ipv4.ip_forward" . "0")
     ("net.ipv6.conf.all.forwarding" . "0")
-    ("fs.protected_hardlinks" . "1")
-    ("fs.protected_symlinks" . "1")
+    ;; fs.protected_hardlinks/symlinks are Guix's own defaults,
+    ;; appended via %default-sysctl-settings -- not repeated here.
     ("fs.suid_dumpable" . "0")
     ("kernel.perf_event_paranoid" . "3")))
 
@@ -118,13 +118,33 @@ OpenSSL system-wide; see the header comment."
 ;;; password, and nothing else.  No nopass rules anywhere.
 
 (define (with-opendoas)
-  "Return a transform adding the OpenDoas service, wheel-only,
-password required.  Requires a recent Guix (see header comment)."
-  (add-service
-   (service opendoas-service-type
-            (opendoas-configuration
-             (rules (list (opendoas-permit-rule
-                           (identity ":wheel"))))))))
+  "Return a transform installing OpenDoas, wheel-only, password
+required: /etc/doas.conf with the single rule \"permit :wheel\",
+the opendoas package in the profile, and a setuid
+privileged-program for the doas binary (doas must run as root
+to switch users; the wrapper is how Guix grants that).
+There is no opendoas service in Guix 1.5.0 -- see the header
+comment.  The binary path /bin/doas is the conventional one;
+if the package installs it elsewhere, evaluation still
+succeeds and doas fails at runtime, so check `which doas`
+after the first reconfigure."
+  (compose-transforms
+   (add-service
+    (simple-service 'doas-config etc-service-type
+                    (list (list "doas.conf"
+                                (plain-file "doas.conf"
+                                            "permit :wheel\n")))))
+   (lambda (os)
+     (operating-system (inherit os)
+       (packages (cons (specification->package "opendoas")
+                       (operating-system-packages os)))
+       (privileged-programs
+        (cons (privileged-program
+               (program (file-append
+                         (specification->package "opendoas")
+                         "/bin/doas"))
+               (setuid? #t))
+              (operating-system-privileged-programs os)))))))
 
 (define (without-sudo)
   "Return a transform removing sudo and sudoedit from the setuid
@@ -137,11 +157,11 @@ package list from (delq sudo %base-packages) instead of
   (lambda (os)
     (operating-system (inherit os)
       (privileged-programs
-       (delete (file-like->setuid-program
-                (file-append sudo "/bin/sudo"))
-               (delete (file-like->setuid-program
-                        (file-append sudo "/bin/sudoedit"))
-                       (operating-system-privileged-programs os)))))))
+       (remove (lambda (program)
+                 (member (privileged-program-program program)
+                         (list (file-append sudo "/bin/sudo")
+                               (file-append sudo "/bin/sudoedit"))))
+               (operating-system-privileged-programs os))))))
 
 ;;; --- kernel command line ----------------------------------------------
 ;;;
@@ -220,9 +240,11 @@ by default, allow loopback, established/related, ICMP, and SSH."
 
 ;;; --- hardened SSH --------------------------------------------------------
 ;;;
-;;; Key-only SSH: no password authentication, no root login with a
-;;; password, no empty passwords, no X11 forwarding.  Do not add
-;;; this together with (with-ssh) -- this is the SSH service.
+;;; Key-only SSH: no password authentication, no root login at
+;;; all, no empty passwords, no X11/agent/TCP forwarding.
+;;; Do not add this together with (with-ssh) -- this is the
+;;; SSH service.  Forwarding is off deliberately; if a workflow
+;;; needs it, that is a conscious change here, not a default.
 
 (define* (with-hardened-ssh #:key (port 22) (authorized-keys '()))
   "Return a transform adding a hardened OpenSSH server on PORT.
@@ -237,9 +259,11 @@ over SSH at all."
              (port-number port)
              (authorized-keys authorized-keys)
              (password-authentication? #f)
-             (permit-root-login 'prohibit-password)
+             (permit-root-login #f)
              (allow-empty-passwords? #f)
-             (x11-forwarding? #f)))))
+             (x11-forwarding? #f)
+             (allow-agent-forwarding? #f)
+             (allow-tcp-forwarding? #f)))))
 
 ;;; --- the base security profile -------------------------------------------
 ;;;

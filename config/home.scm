@@ -31,7 +31,6 @@
   #:use-module (gnu home services shells)
   #:use-module (gnu home services dotfiles)
   #:use-module (gnu services)
-  #:use-module (guix gexp)
   #:use-module (srfi srfi-1)
   #:export (%bare-minimum-home
             form-home
@@ -89,17 +88,27 @@ sourcing them by hand."
              (guix-defaults? #t)))))
 
 (define* (with-home-dotfiles #:key
+                              (source-directory
+                               "/home/ajbeckett/Projects/Guix")
                               (directory "files")
                               (layout 'plain))
-  "Return a transform deploying the dotfiles in DIRECTORY
-('plain layout: the tree is installed as-is into $HOME).
-The default is relative to the repo root; the formed home
-passes an absolute path under ~/Projects/Guix, where this
-repo lives.  Drop a file in files/, run
-`guix home reconfigure`, and it appears in $HOME; Guix Home
-backs up anything already there that would clash."
+  "Return a transform deploying the dotfiles in DIRECTORY,
+resolved relative to SOURCE-DIRECTORY ('plain layout: the
+tree is installed as-is into $HOME).  SOURCE-DIRECTORY must
+be set explicitly: home-dotfiles-configuration otherwise
+resolves DIRECTORY relative to where the configuration form
+appears -- this file, in config/ -- which is not where the
+dotfiles live.  The formed home passes %dotfiles-repo.
+README.md is excluded so files/README.md does not land in
+$HOME; the rest of Guix's default exclusions are kept.
+Drop a file in files/, run `guix home reconfigure`, and it
+appears in $HOME; Guix Home backs up anything already there
+that would clash."
   (add-home-service
    (service home-dotfiles-service-type
             (home-dotfiles-configuration
+             (source-directory source-directory)
              (directories (list directory))
-             (layout layout)))))
+             (layout layout)
+             (excluded '(".*~" ".*\\.swp" "\\.git"
+                         "\\.gitignore" "README\\.md"))))))

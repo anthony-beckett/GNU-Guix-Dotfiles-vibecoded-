@@ -33,7 +33,9 @@ e.g. \"en_AU.utf8\"."
 
 (define (set-keyboard-layout layout)
   "Return a transform setting the keyboard layout to LAYOUT,
-e.g. \"us\" or \"au\"."
+an XKB layout name, e.g. \"us\".  There is no \"au\" layout
+in xkeyboard-config; Australian keyboards use \"us\".  Name
+only -- no variant/model/options; extend if ever needed."
   (lambda (os)
     (operating-system (inherit os)
       (keyboard-layout (keyboard-layout layout)))))

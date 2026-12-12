@@ -58,6 +58,7 @@
   #:use-module (gnu)
   #:use-module (gnu system)
   #:use-module (gnu services)
+  #:use-module (rnrs records procedural)
   #:use-module (gnu services sddm)
   #:use-module (gnu services xorg)
   #:use-module (srfi srfi-1)
