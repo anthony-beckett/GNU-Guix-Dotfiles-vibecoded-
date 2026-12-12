@@ -20,6 +20,11 @@
 ;;;   of it, but with-hibernate must name the same swap device
 ;;;   with-encrypted-swap created.
 ;;;
+;;; Note: mapped-device takes (targets (list ...)), not the
+;;; singular (target ...) the 1.5.0 manual still documents --
+;;; the singular field is rejected as extraneous when the
+;;; config is evaluated (found 2026-12-13).
+;;;
 ;;; Honest limits:
 ;;;  * The EFI partition stays unencrypted, as it must: GRUB
 ;;;    needs to read it before anything is unlocked.
@@ -73,7 +78,7 @@ CHANGE-ME: replace the placeholder UUID with the real one."
   (lambda (os)
     (let ((devices (cons (mapped-device
                           (source source)
-                          (target target)
+                          (targets (list target))
                           (type luks-device-mapping))
                          (operating-system-mapped-devices os))))
       (operating-system (inherit os)
@@ -98,7 +103,7 @@ disk.  CHANGE-ME: replace the placeholder UUID with the real one."
   (lambda (os)
     (let ((devices (cons (mapped-device
                           (source source)
-                          (target target)
+                          (targets (list target))
                           (type luks-device-mapping))
                          (operating-system-mapped-devices os))))
       (operating-system (inherit os)
