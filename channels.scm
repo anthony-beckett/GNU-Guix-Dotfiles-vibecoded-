@@ -1,0 +1,57 @@
+;;; channels.scm --- channels for this project
+;;;
+;;; Copy (or symlink) this file to ~/.config/guix/channels.scm,
+;;; then run `guix pull`.  It is the ONLY place nonguix is
+;;; introduced: the FOSS-only machines never need it, the
+;;; NVIDIA / Radeon machines do, and keeping it in one file makes
+;;; that tradeoff visible instead of buried in a config.
+;;;
+;;; The xlibre channel (XLibre for the MATE machines) is
+;;; Anthony's own, staged below, commented out.  It lives in
+;;; its own repo (~/Projects/guix-xlibre) and packages
+;;; xlibre-server and xlibre-input-libinput.  It replaced the
+;;; third-party guix-xlibre channel, which could not be
+;;; verified: its site served an expired certificate when
+;;; checked (2026-12-10/11) and it publishes no channel
+;;; introduction to authenticate against.  To switch XLibre
+;;; on: uncomment the channel below (adjust the file:// path
+;;; to wherever the checkout lives, or host the repo and add
+;;; a signed introduction -- see that repo's README), run
+;;; `guix pull`, build the packages, then uncomment
+;;; (with-xlibre) in the MATE formed configs.  Note: a
+;;; channel is a Git repo -- the checkout needs at least one
+;;; commit before `guix pull` can clone it, and uncommitted
+;;; edits are invisible to the pull.  Until then
+;;; (functional-os xlibre) cannot load, and the MATE machines
+;;; run stock Xorg -- which is the safe default, not a silent
+;;; fallback.
+;;;
+;;; nonguix is unofficial, has no security team of its own, and
+;;; its substitutes come from substitutes.nonguix.org.  See
+;;; DOCUMENTATION.md, "The FOSS / non-free tradeoff", before you
+;;; decide a machine needs it.
+;;;
+;;; The introduction (commit + signing key) below was verified
+;;; 2026-12-10 against the nonguix README itself
+;;; (https://gitlab.com/nonguix/nonguix, Installation section).
+;;; If `guix pull` ever complains about channel authentication,
+;;; re-check it there before trusting any other copy.
+
+(cons* (channel
+        (name 'nonguix)
+        (url "https://gitlab.com/nonguix/nonguix")
+        (introduction
+         (make-channel-introduction
+          "897c1a470da759236cc11798f4e0a5f7d4d59fbc"
+          (openpgp-fingerprint
+           "2A39 3FFF 68F4 EF7A 3D29  12AF 6F51 20A0 22FB B2D5"))))
+       ;; Staged, not live: our own xlibre channel, for XLibre
+       ;; on the MATE machines.  Uncomment and adjust the path
+       ;; to the checkout (see the header comment).  No
+       ;; introduction while it is a local file:// checkout;
+       ;; add one when the repo is hosted and commits are
+       ;; signed -- the channel README walks through it.
+       ;; (channel
+       ;;  (name 'xlibre)
+       ;;  (url "file:///home/ajbeckett/Projects/guix-xlibre"))
+       %default-channels)
