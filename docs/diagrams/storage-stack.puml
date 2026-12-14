@@ -1,0 +1,22 @@
+@startuml
+skinparam componentStyle rectangle
+component "EFI partition (vfat, unencrypted)\n/boot/efi" as efi
+component "LUKS2 volume (cryptroot)" as luks
+component "btrfs pool, label guix-root" as pool
+component "@ -> /" as root
+component "@gnu -> /gnu (needed-for-boot)" as gnu
+component "@home -> /home" as home
+component "@var -> /var" as var
+component "@snapshots -> /.snapshots" as snap
+luks --> pool
+pool --> root
+pool --> gnu
+pool --> home
+pool --> var
+pool --> snap
+note bottom of gnu
+  /gnu separate: snapshots of @ never
+  drag the store along. compress=zstd
+  in options, no-atime in flags.
+end note
+@enduml

@@ -1,0 +1,19 @@
+@startuml
+skinparam componentStyle rectangle
+component "cyberia\nRyzen, KDE, gaming\nSteam + ROCm" as ryzen
+component "alienware-r15\nKDE, gaming\nSteam + CUDA" as alien
+component "thinkpad-t450s\nMATE, dev" as think
+component "nvidia-crt\nMATE, dev, CRT\nCUDA" as crt
+ryzen <--> alien : offload SSH + substitutes :8181
+ryzen <--> think : offload SSH + substitutes :8181
+ryzen <--> crt : offload SSH + substitutes :8181
+alien <--> think : offload SSH + substitutes :8181
+alien <--> crt : offload SSH + substitutes :8181
+think <--> crt : offload SSH + substitutes :8181
+note bottom
+  Every arrow is two mechanisms:
+  1. offload: daemon -> peer over SSH (build-machine)
+  2. fetch: peer guix publish, signed, peers first
+  Official substitute servers remain fallback.
+end note
+@enduml

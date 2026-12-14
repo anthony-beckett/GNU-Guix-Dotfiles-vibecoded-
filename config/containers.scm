@@ -12,7 +12,7 @@
 ;;; command, run once after first login:
 ;;;   flatpak remote-add --user --if-not-exists flathub \
 ;;;     https://dl.flathub.org/repo/flathub.flatpakrepo
-;;; (see DOCUMENTATION.md).  Distrobox runs on top of Podman, so
+;;; (see DOCUMENTATION.org).  Distrobox runs on top of Podman, so
 ;;; it needs with-podman in the same config.
 ;;;
 ;;; Honest limits: rootless Podman needs unprivileged user

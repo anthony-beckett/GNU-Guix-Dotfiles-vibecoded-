@@ -1,0 +1,18 @@
+@startuml
+skinparam componentStyle rectangle
+component "%bare-minimum-os\n(operating-system record)" as bare
+component "transform\nos -> os" as t1
+component "transform\nos -> os" as t2
+component "profile\n(compose-transforms ...)\nos -> os" as prof
+component "formed configuration\n(one machine)" as formed
+bare --> t1
+t1 --> t2
+t2 --> prof
+prof --> formed
+note bottom of prof
+  A profile is not a different kind of thing.
+  with-kde-desktop, with-hardened-base and
+  with-build-mesh are transforms whose body
+  composes other transforms.
+end note
+@enduml

@@ -35,6 +35,6 @@
  ;; --- dotfiles --------------------------------------------------------
  ;; ~/Projects/Guix/files/ is deployed as-is into
  ;; $HOME.  It is empty except for its README right now -- drop
- ;; your files in there (see files/README.md) and
+ ;; your files in there (see files/README.org) and
  ;; reconfigure.
  (with-home-dotfiles #:source-directory %dotfiles-repo))

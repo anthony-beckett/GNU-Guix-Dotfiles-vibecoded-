@@ -13,7 +13,7 @@
 ;;;
 ;;; Dotfiles live in files/ (plain layout: the tree is
 ;;; installed as-is into $HOME on `guix home reconfigure`).
-;;; That directory is yours to fill -- see its README.md.  This
+;;; That directory is yours to fill -- see its README.org.  This
 ;;; repo lives at ~/Projects/Guix (Anthony, 2026-12-13), and
 ;;; the formed home passes (with-home-dotfiles) the absolute
 ;;; path under it, so nothing depends on the working directory.
@@ -99,7 +99,7 @@ be set explicitly: home-dotfiles-configuration otherwise
 resolves DIRECTORY relative to where the configuration form
 appears -- this file, in config/ -- which is not where the
 dotfiles live.  The formed home passes %dotfiles-repo.
-README.md is excluded so files/README.md does not land in
+README.org is excluded so files/README.org does not land in
 $HOME; the rest of Guix's default exclusions are kept.
 Drop a file in files/, run `guix home reconfigure`, and it
 appears in $HOME; Guix Home backs up anything already there
@@ -111,4 +111,4 @@ that would clash."
              (directories (list directory))
              (layout layout)
              (excluded '(".*~" ".*\\.swp" "\\.git"
-                         "\\.gitignore" "README\\.md"))))))
+                         "\\.gitignore" "README\\.org"))))))

@@ -28,7 +28,7 @@
 ;;;
 ;;; nonguix is unofficial, has no security team of its own, and
 ;;; its substitutes come from substitutes.nonguix.org.  See
-;;; DOCUMENTATION.md, "The FOSS / non-free tradeoff", before you
+;;; DOCUMENTATION.org, "The FOSS / non-free tradeoff", before you
 ;;; decide a machine needs it.
 ;;;
 ;;; The introduction (commit + signing key) below was verified

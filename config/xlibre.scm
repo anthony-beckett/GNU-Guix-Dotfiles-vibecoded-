@@ -52,7 +52,7 @@
 ;;; add (config xlibre) to the MATE formed configs'
 ;;; imports and uncomment their (with-xlibre) lines.  Test in
 ;;; a VM before reconfiguring a real machine.  Until then the
-;;; MATE machines run stock Xorg -- see DOCUMENTATION.md §7.2.
+;;; MATE machines run stock Xorg -- see DOCUMENTATION.org §7.2.
 
 (define-module (config xlibre)
   #:use-module (gnu)

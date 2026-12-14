@@ -3,7 +3,7 @@
 ;;; DO NOT import this module from a config that does not need it.
 ;;; It imports (nongnu ...) modules, which only exist if the nonguix
 ;;; channel is configured (see channels.scm in this repo and
-;;; DOCUMENTATION.md).  Without nonguix, any file importing this
+;;; DOCUMENTATION.org).  Without nonguix, any file importing this
 ;;; module will fail to load -- that is intentional, so a FOSS-only
 ;;; machine never accidentally pulls in non-free code.
 ;;;
@@ -16,7 +16,7 @@
 ;;; linux-libre (Guix's default kernel) ships none of that, so on
 ;;; those machines 3D acceleration, Wi-Fi, or the GPU simply do
 ;;; not work.  The tradeoff is documented per-machine in
-;;; DOCUMENTATION.md; this module is the mechanism, not the excuse.
+;;; DOCUMENTATION.org; this module is the mechanism, not the excuse.
 ;;;
 ;;; What nonguix is: an unofficial Guix channel packaging the
 ;;; standard Linux kernel, non-free firmware, and the NVIDIA
@@ -96,7 +96,7 @@ server taken from whichever config sets a non-default one.
 So the CRT modeline and the XLibre server survive it, and
 the default Xorg modules stay (the extension sets modules
 explicitly, so no defaults are re-added).  Still unbuilt on
-Guix; the VM check in DOCUMENTATION.md §14 stands.
+Guix; the VM check in DOCUMENTATION.org §16 stands.
 
 Ordering matters, twice over.  Apply this AFTER the desktop
 profile: (use-desktop-services) replaces the service list
@@ -116,7 +116,7 @@ and an extra drive for a Steam library can be shared into the
 container with GUIX_SANDBOX_EXTRA_SHARES=/some/other/drive.
 On a Radeon machine Steam uses mesa, so no NVIDIA graft is
 needed; on an NVIDIA machine, apply the NVIDIA transformation
-to the steam package as well (see DOCUMENTATION.md)."
+to the steam package as well (see DOCUMENTATION.org)."
   (lambda (os)
     (operating-system (inherit os)
       (packages (cons (specification->package "steam")

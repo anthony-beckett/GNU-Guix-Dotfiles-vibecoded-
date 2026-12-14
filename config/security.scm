@@ -23,7 +23,7 @@
 ;;;    If a future Guix ships an official service, prefer it.
 ;;;  * Nothing here is a substitute for full-disk encryption or
 ;;;    for keeping the system updated.  Those are separate
-;;;    decisions, in DOCUMENTATION.md.
+;;;    decisions, in DOCUMENTATION.org.
 
 (define-module (config security)
   #:use-module (gnu)
