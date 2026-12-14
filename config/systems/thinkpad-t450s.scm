@@ -145,6 +145,5 @@
  (with-arduino-tools)
  (add-packages (specification->package "emacs")
                (specification->package "librewolf")
-               (specification->package "nss-certs")
                (specification->package "flatpak")
                (specification->package "distrobox")))

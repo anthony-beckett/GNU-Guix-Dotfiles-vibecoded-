@@ -91,8 +91,9 @@
  ;; --- no Wi-Fi, no Bluetooth -------------------------------------------
  ;; This desktop does not need either.  Wi-Fi: no Wi-Fi firmware
  ;; transform is applied, and there is no Wi-Fi hardware here.
- ;; Bluetooth: %desktop-services includes it, so it is removed
- ;; explicitly -- not adding it is not enough.
+ ;; Bluetooth: %desktop-services does not include it (verified
+ ;; in Guix master, 2026-12-14), so nothing adds it here;
+ ;; (without-bluetooth) stays as a guard if that changes.
  (without-bluetooth)
 
  ;; --- security ---------------------------------------------------------
@@ -123,7 +124,6 @@
  (with-arduino-tools)
  (add-packages (specification->package "emacs")
                (specification->package "librewolf")
-               (specification->package "nss-certs")
                (specification->package "flatpak")
                (specification->package "distrobox"))
 

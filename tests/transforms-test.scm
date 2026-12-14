@@ -14,6 +14,7 @@
              (srfi srfi-64)
              (gnu)
              (gnu packages)
+             (guix packages)
              (rnrs records procedural)
              (gnu system)
              (gnu system file-systems)
@@ -224,5 +225,19 @@
                 (string-contains line "Modeline"))
               (xorg-configuration-extra-config
                (service-value extension))))))
+
+(test-assert "with-libressl-tools leaves one git, curl and wget"
+  ;; %base-packages already contains stock wget, so appending the
+  ;; LibreSSL-built one without removing the stock copy would put
+  ;; two variants of wget in the profile.  Exactly one of each
+  ;; tool must survive the transform.
+  (let* ((os (form (with-libressl-tools)))
+         (names (map (lambda (entry)
+                       (package-name
+                        (if (pair? entry) (car entry) entry)))
+                     (operating-system-packages os))))
+    (and (= 1 (count (lambda (name) (string=? name "git")) names))
+         (= 1 (count (lambda (name) (string=? name "curl")) names))
+         (= 1 (count (lambda (name) (string=? name "wget")) names)))))
 
 (test-end "config")

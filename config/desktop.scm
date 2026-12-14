@@ -103,20 +103,22 @@ managers fighting.  It is for a non-desktop config."
 
 (define (without-bluetooth)
   "Return a transform removing the Bluetooth service, if present.
-The 1.5.0 manual never actually says %desktop-services includes
-bluetooth-service-type, so this may be removing nothing -- which
-is safe either way.  Apply after the desktop profile."
+Verified in Guix master gnu/services/desktop.scm (2026-12-14):
+%desktop-services does NOT include bluetooth-service-type (nor
+does %base-services), so on current Guix this removes nothing --
+kept as a guard if that ever changes.  Apply after the desktop
+profile."
   (remove-service bluetooth-service-type))
 
 (define (with-hardened-bluetooth)
   "Return a transform adding a hardened Bluetooth service.
-Remove-then-add, deliberately: the 1.5.0 manual never says
-%desktop-services includes bluetooth-service-type, and a
-modify-services clause for an absent service is a silent
-no-op -- the laptops would get no Bluetooth at all and nobody
-would notice until pairing failed.  This way the service is
-there, hardened, whether or not the desktop profile brought
-one.  For the laptops, which
+Remove-then-add, deliberately: verified in Guix master
+gnu/services/desktop.scm (2026-12-14) that %desktop-services
+does NOT include bluetooth-service-type, so a modify-services
+clause for it would be a silent no-op -- the laptops would get
+no Bluetooth at all and nobody would notice until pairing
+failed.  This way the service is there, hardened, whether or
+not the desktop profile brought one.  For the laptops, which
 need Bluetooth, but as locked down as BlueZ allows:
   - the adapter is NOT powered on at boot (auto-enable? #f) --
     turn it on only when you are about to pair something;

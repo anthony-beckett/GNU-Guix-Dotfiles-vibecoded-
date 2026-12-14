@@ -21,10 +21,16 @@
 ;;; would break the Guix daemon itself).  The iptables service
 ;;; sits alongside the nftables firewall; it is there for
 ;;; Podman port forwarding.  Its default ruleset is
-;;; accept-all, NOT empty (manual, iptables-configuration) --
-;;; the manual's own Podman example does exactly this, but be
-;;; aware two firewall systems are live and Podman writes its
-;;; own iptables rules; whether they interact badly with the
+;;; accept-all, NOT empty (manual, iptables-configuration).
+;;; Verified in Guix master gnu/services/networking.scm
+;;; (2026-12-14): the two services do not conflict at the Guix
+;;; service level (distinct provisions, both extend
+;;; shepherd-root), and rootless-podman-service-type itself
+;;; does not require iptables -- that requirement is from the
+;;; manual's example.  The remaining risk is ordering:
+;;; iptables-restore flushes the filter table on start/stop
+;;; and nftables' stop is `nft flush ruleset`, so either can
+;;; wipe the other's rules; container networking under the
 ;;; nftables default-drop input chain is a first-boot check,
 ;;; not a settled fact.  Prerequisites (dbus, elogind, a DHCP
 ;;; client) come from the desktop profile in every formed

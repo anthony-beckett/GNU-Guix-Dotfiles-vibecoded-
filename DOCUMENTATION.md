@@ -208,7 +208,9 @@ fallback (§14).
 No Wi-Fi and no Bluetooth on this desktop. No Wi-Fi firmware
 transform is applied and there is no Wi-Fi hardware here, and
 Bluetooth is removed explicitly with `(without-bluetooth)` —
-`%desktop-services` includes it, so not adding it is not enough.
+`%desktop-services` does not include it (verified in Guix
+master `gnu/services/desktop.scm`, 2026-12-14), so the removal
+is a guard, not a necessity (§7.1).
 NetworkManager stays, for wired Ethernet. Root is encrypted
 (§8); swap is 16G zram (§8.3) — zram beats zswap here, no disk
 swap device needed, and there is no hibernation to support.
@@ -354,6 +356,13 @@ config: the profile would then hold two variants of the same
 package, and Guix reports that as a profile-collision error
 ("profile contains conflicting entries"). The formed configs
 therefore list no stock git — git is already there, LibreSSL-built.
+One stock copy needed no adding to be a problem: `%base-packages`
+already contains wget (Guix's `gnu/system.scm`,
+`%base-packages-networking`, verified 2026-12-13), so
+`with-libressl-tools` now filters stock git/curl/wget out of the
+existing package list before adding the LibreSSL-built ones,
+instead of merely appending them. A test asserts exactly one of
+each tool survives the transform.
 
 ### 5.4 SSH
 
@@ -446,8 +455,10 @@ pipeline. Nothing else in the config needs to move.
 
 SDDM is the login manager on **every** machine (Anthony,
 2026-12-12): Wayland greeter with the Breeze theme on the KDE
-machines, X11 greeter with SDDM's default theme on the MATE
-machines. `%desktop-services` ships GDM, so both desktop
+machines, X11 greeter with the maldives theme (one of SDDM's
+own, so no KDE theme files needed) on the MATE machines. The
+sddm package is set explicitly to the Qt6 build everywhere
+(§14). `%desktop-services` ships GDM, so both desktop
 profiles remove it (`remove-service gdm-service-type`) and add
 SDDM explicitly — `with-kde-desktop` and `with-mate-desktop`
 each do that as one composed transform. One login manager
@@ -461,8 +472,12 @@ on it exactly as they would have on GDM's.
 
 Bluetooth is wanted on the laptops, "regrettably, but secured
 as much as possible" — so it is not just left on. The laptops
-apply `(with-hardened-bluetooth)`, which reconfigures the
-BlueZ service `%desktop-services` already includes:
+apply `(with-hardened-bluetooth)`, which removes any BlueZ
+service the desktop profile brought and adds a hardened one
+(remove-then-add, because `%desktop-services` does not include
+Bluetooth — verified in Guix master `gnu/services/desktop.scm`,
+2026-12-14 — and a `modify-services` clause for an absent
+service would silently do nothing):
 
 - the adapter is **not** powered on at boot (`auto-enable? #f`)
   — turn it on only when you are about to pair something;
@@ -474,9 +489,9 @@ BlueZ service `%desktop-services` already includes:
 
 The user also needs the `lp` group to reach BlueZ over D-Bus;
 the laptop formed configs add it to the user's supplementary
-groups. The desktops remove Bluetooth entirely with
-`(without-bluetooth)` — `%desktop-services` includes it, so
-not adding it is not enough.
+groups. The desktops apply `(without-bluetooth)` as a guard;
+since `%desktop-services` does not include Bluetooth, nothing
+adds it there in the first place.
 
 ### 7.2 XLibre: our own channel, staged until it builds
 
@@ -705,7 +720,11 @@ in `(config packages)` plus the per-config list:
   either, run it in a Distrobox container, or add a
   third-party channel that ships it. Serial-port access
   needs the `dialout` group, which the user gets by default.
-- **Emacs**, plus `nss-certs`. Git, curl, and wget come
+- **Emacs**. `nss-certs` is already in `%base-packages`,
+  so it is deliberately not added again: a second copy via
+  `specification->package` can pick a different version and
+  clash with the base one, breaking certificates (Guix
+  bug #70926). Git, curl, and wget come
   LibreSSL-built from the hardened base (§5.3) — never add
   the stock ones, or the profile collides.
 
@@ -916,17 +935,35 @@ Honest list, not a disclaimer to skip:
   `options` instead of `flags`, dotfiles resolved relative to
   the wrong directory, and Bluetooth hardening that could
   silently no-op. All fixed; parenthesis balance re-checked.
-  Still unverified until run on Guix: package names
-  (`specification->package` fails at evaluation on a wrong
-  name), the `opendoas` package's binary path, whether
-  `dialout`/`cgroup`/`lp` groups exist (`getent group`),
-  whether `%desktop-services` contains Bluetooth, the Breeze
-  SDDM theme's presence, iptables-vs-nftables interaction,
-  and everything below. The real test is
+  Narrowed since by reading Guix master source (2026-12-14,
+  Codeberg; not diffed against the 1.5.0 tag): `opendoas`,
+  `dialout`/`lp`/`cgroup`, `librewolf`, the LaTeX set and
+  `gcc-cross-avr-toolchain` exist; `%desktop-services` does
+  not contain Bluetooth; the SDDM service adds its package to
+  the system profile (so maldives resolves) and `plasma`
+  propagates `plasma-desktop` plus the packages Guix comments
+  as required by the SDDM Breeze theme, so `breeze` should
+  resolve in the default themes directory; iptables and
+  nftables services do not conflict at the Guix service level
+  (distinct provisions, both extend shepherd-root), though
+  iptables-restore / `nft flush ruleset` on stop can wipe
+  each other's rules depending on ordering, so container
+  networking under the nftables firewall is still a first-boot
+  check. That source read also found a real bug:
+  `privileged-program`/`privileged-program-program` are only
+  exported by `(gnu system privilege)`, which
+  `config/security.scm` did not import — now fixed locally,
+  pending push. Still unverified until run on Guix: the
+  `opendoas` binary path, the exact
+  `share/sddm/themes/breeze` install path in the built
+  profile, and everything below. The real test is
   `guix system -L . vm` on each of the four configs, on Guix.
-- **OpenDoas service version.** The official service is recent
-  (Guix 1.5 / devel). On an older Guix it will fail to load;
-  see §5.2 for the fallback.
+- **OpenDoas.** There is no official service to be version-
+  sensitive about (§5.2): `with-opendoas` is ours, built from
+  documented pieces, so it does not depend on a Guix version
+  shipping one. What remains unverified is the `opendoas`
+  package's binary path (`/bin/doas` assumed; check
+  `which doas` after the first reconfigure).
 - **NVIDIA driver branch.** nvda-580 is recorded as supporting
   the GTX 1060 (Pascal) and as the branch for the Alienware.
   Verify with the nonguix driver table at the time you build,

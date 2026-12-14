@@ -28,6 +28,11 @@
 (define-module (config security)
   #:use-module (gnu)
   #:use-module (gnu system)
+  ;; privileged-program and privileged-program-program live here
+  ;; and are NOT re-exported by (gnu) or (gnu system) -- verified
+  ;; in Guix master gnu/system/privilege.scm, 2026-12-14.  Without
+  ;; this import with-opendoas and without-sudo are unbound.
+  #:use-module (gnu system privilege)
   #:use-module (gnu packages)
   #:use-module (gnu packages admin)
   #:use-module (gnu packages tls)
@@ -98,18 +103,33 @@
 
 (define (with-libressl-tools)
   "Return a transform adding LibreSSL-built git, curl and wget to
-the global profile.  It does not -- and cannot, honestly -- replace
-OpenSSL system-wide; see the header comment."
+the global profile, replacing any stock copies already there.
+The replacement matters: %base-packages already contains stock
+wget (verified in Guix's gnu/system.scm, %base-packages-networking,
+2026-12-13), so merely appending the LibreSSL-built wget would put
+two variants of one package in the profile -- the same collision
+stock git caused.  Stock git/curl are filtered out too, so the
+transform is safe wherever it sits in a pipeline, as long as no
+stock copy is added after it.  It does not -- and cannot, honestly
+-- replace OpenSSL system-wide; see the header comment."
   (lambda (os)
     (operating-system (inherit os)
-      (packages (append (list (libressl-instead-of-openssl
-                               (specification->package "git"))
-                              (libressl-instead-of-openssl
-                               (specification->package "curl"))
-                              (libressl-instead-of-openssl
-                               (specification->package "wget"))
-                              libressl)
-                        (operating-system-packages os))))))
+      (packages
+       (append (list (libressl-instead-of-openssl
+                      (specification->package "git"))
+                     (libressl-instead-of-openssl
+                      (specification->package "curl"))
+                     (libressl-instead-of-openssl
+                      (specification->package "wget"))
+                     libressl)
+               ;; Drop stock git/curl/wget already in the profile
+               ;; (wget comes from %base-packages).  Entries may be
+               ;; (package output) tuples, hence the pair? check.
+               (remove (lambda (entry)
+                         (member (package-name
+                                  (if (pair? entry) (car entry) entry))
+                                 '("git" "curl" "wget")))
+                       (operating-system-packages os)))))))
 
 ;;; --- OpenDoas instead of sudo -----------------------------------------
 ;;;
