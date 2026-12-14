@@ -7,7 +7,7 @@
 ;;;
 ;;;   guix system -L . build config/systems/thinkpad-t450s.scm
 ;;;   guix system -L . vm config/systems/thinkpad-t450s.scm
-;;;   guix system -L . reconfigure config/systems/thinkpad-t450s.scm
+;;;   doas guix system -L . reconfigure config/systems/thinkpad-t450s.scm
 ;;;
 ;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
 ;;; root file system must be labelled "guix-root" and the EFI

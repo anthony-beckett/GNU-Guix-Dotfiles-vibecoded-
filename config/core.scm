@@ -78,7 +78,8 @@
 ;;;     (compose-transforms (use-desktop-services)
 ;;;                         (remove-service gdm-service-type)
 ;;;                         (with-kde)
-;;;                         (with-sddm)))
+;;;                         (with-sddm #:display-server "wayland"
+;;;                                    #:theme "breeze")))
 ;;;   (form with-kde-desktop (set-host-name "desktop"))
 (define (compose-transforms . transforms)
   (lambda (os)

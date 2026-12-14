@@ -8,7 +8,7 @@
 ;;;
 ;;;   guix system -L . build config/systems/nvidia-crt.scm
 ;;;   guix system -L . vm config/systems/nvidia-crt.scm
-;;;   guix system -L . reconfigure config/systems/nvidia-crt.scm
+;;;   doas guix system -L . reconfigure config/systems/nvidia-crt.scm
 ;;;
 ;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
 ;;; root file system must be labelled "guix-root" and the EFI

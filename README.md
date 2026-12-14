@@ -106,12 +106,13 @@ itself a single reusable function:
   (compose-transforms (use-desktop-services)
                       (remove-service gdm-service-type)
                       (with-kde)
-                      (with-sddm)))
+                      (with-sddm #:display-server "wayland"
+                                 #:theme "breeze")))
 ```
 
 ## Writing a new formed config
 
-Copy the closest `config/config/systems/*.scm`, change the pipeline, done. The
+Copy the closest `config/systems/*.scm`, change the pipeline, done. The
 file must evaluate to an `<operating-system>` — `form` already
 returns one, so the file is just the `(form ...)` call. No module
 header, no `(operating-system ...)` literal.
@@ -129,7 +130,7 @@ guix system -L . build config/systems/ryzen-gaming.scm
 guix system -L . vm config/systems/ryzen-gaming.scm
 
 # Apply it for real:
-sudo guix system -L . reconfigure config/systems/ryzen-gaming.scm
+doas guix system -L . reconfigure config/systems/ryzen-gaming.scm
 
 # Set up the home environment the same way:
 make home

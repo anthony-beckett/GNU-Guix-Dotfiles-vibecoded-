@@ -621,7 +621,9 @@ top level (btrfs pool, labelled "guix-root", on /dev/mapper/cryptroot)
 └── @snapshots -> /.snapshots    where snapshots of @ live
 ```
 
-All of them mount with `compress=zstd,noatime`. The reasons:
+All of them mount with `compress=zstd` in options and
+`no-atime` in flags (the manual puts file-system-independent
+mount options in flags, not options). The reasons:
 
 - **/gnu is its own subvolume** because the store is huge
   and churns on every pull and reconfigure. Inside `@`, every
@@ -842,7 +844,7 @@ it should be its own project, not a line in these configs.
 
 ## 12. How to add a machine
 
-1. Copy the closest `config/config/systems/*.scm` file.
+1. Copy the closest `config/systems/*.scm` file.
 2. Change the pipeline: host name, disk, desktop, hardware
    transforms, security variant. Do not edit a shared module
    to fit one machine — if it is machine-specific, it is a
@@ -871,7 +873,7 @@ guix system -L . build config/systems/ryzen-gaming.scm
 guix system -L . vm config/systems/ryzen-gaming.scm
 
 # Apply it for real:
-sudo guix system -L . reconfigure config/systems/ryzen-gaming.scm
+doas guix system -L . reconfigure config/systems/ryzen-gaming.scm
 # (doas, once OpenDoas is the way you elevate: see §5.2)
 
 # Set up the home environment the same way:
@@ -952,8 +954,8 @@ Honest list, not a disclaimer to skip:
   check. That source read also found a real bug:
   `privileged-program`/`privileged-program-program` are only
   exported by `(gnu system privilege)`, which
-  `config/security.scm` did not import — now fixed locally,
-  pending push. Still unverified until run on Guix: the
+  `config/security.scm` did not import — fixed and pushed
+  in commit f006d90. Still unverified until run on Guix: the
   `opendoas` binary path, the exact
   `share/sddm/themes/breeze` install path in the built
   profile, and everything below. The real test is

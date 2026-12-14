@@ -6,7 +6,7 @@
 ;;;
 ;;;   guix system -L . build config/systems/ryzen-gaming.scm
 ;;;   guix system -L . vm config/systems/ryzen-gaming.scm
-;;;   guix system -L . reconfigure config/systems/ryzen-gaming.scm
+;;;   doas guix system -L . reconfigure config/systems/ryzen-gaming.scm
 ;;;
 ;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
 ;;; root file system must be labelled "guix-root" and the EFI

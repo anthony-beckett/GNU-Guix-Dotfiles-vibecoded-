@@ -179,11 +179,15 @@
                      file-systems)))
     (and root gnu home
          (string=? (file-system-type root) "btrfs")
+         ;; noatime is in flags, not options (manual: file-system-
+         ;; independent mount options belong in flags).
          (string=? (file-system-options root)
-                   "subvol=@,compress=zstd,noatime")
+                   "subvol=@,compress=zstd")
+         (memq 'no-atime (file-system-flags root))
          (string=? (file-system-type gnu) "btrfs")
          (string=? (file-system-options gnu)
-                   "subvol=@gnu,compress=zstd,noatime")
+                   "subvol=@gnu,compress=zstd")
+         (equal? '(no-atime) (file-system-flags gnu))
          (string=? (file-system-device gnu)
                    (file-system-device root)))))
 
