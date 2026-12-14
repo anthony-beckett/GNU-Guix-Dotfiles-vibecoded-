@@ -165,12 +165,13 @@ Functions fix the specific pains:
    that need it. A FOSS-only machine never loads it. (XLibre
    is the same shape, one module removed: it lives in
    ~(config xlibre)~ and comes from Anthony's own
-   xlibre channel, a separate repo -- see §7.2 and §13.1.)
+   xlibre channel, a separate repo -- see §7.2 and §15.1.)
 
 ** 3. Layout
 
 #+BEGIN_SRC scheme
-channels.scm                 guix + nonguix channels (nonguix only)
+channels.scm                 guix + nonguix + guix-science-nonfree
+                             channels (xlibre staged, commented out)
 config/                      top-level module path: (config ...)
   core.scm                   %bare-minimum-os, form, apply-transforms,
                              compose-transforms
@@ -197,7 +198,7 @@ config/                      top-level module path: (config ...)
   builds.scm                 build mesh: offload + publish + peers
   gpu.scm                    with-rocm (AMD), with-cuda (NVIDIA)
   xlibre.scm                 with-xlibre — needs our xlibre channel
-                             (separate repo), see §7.2 and §13.1
+                             (separate repo), see §7.2 and §15.1
   home.scm                   %bare-minimum-home, form-home,
                              add-home-packages, with-home-bash,
                              with-home-dotfiles
@@ -217,8 +218,9 @@ files/                       dotfiles deployed as-is into $HOME
 tests/
   transforms-test.scm        pipeline checks (make check)
 Makefile                     check / build / vm / home targets
-README.md                    quick start
-DOCUMENTATION.md             this file
+docs/diagrams/               PlantUML sources (.puml) + rendered SVG
+README.org                   quick start
+DOCUMENTATION.org            this file
 #+END_SRC
 
 ** 4. The four machines
@@ -287,8 +289,8 @@ large non-free closure — that is accepted here, on this machine
 only. Alongside it, the FOSS gaming tools ~gamemode~,
 ~vulkan-tools~, and ~mesa-utils~ are installed globally.
 
-Security on this machine uses the gaming sysctl set
-(~#:gaming? #t~): identical to the hardened set except
+Security on this machine uses the gaming tier
+(~(with-hardened-base #:tier 'gaming)~): identical to the hardened set except
 ~kernel.io_uring_disabled~ is left out, because games, Wine and
 Proton use io_uring. Everything else in the hardened base is
 the same as on the other machines.
@@ -395,8 +397,8 @@ Goal: good security without sacrificing too much performance.
 Every measure below is small, cheap, and reversible. There is no
 custom kernel and no lockdown that breaks ordinary use. The
 baseline is one function, ~with-hardened-base~, applied to every
-machine; the gaming PC passes ~#:gaming? #t~ for the sysctl set
-only.
+machine; gaming machines pass ~#:tier 'gaming~, which today
+changes the sysctl set only (see above).
 
 *** 5.1 What the baseline does
 
@@ -1116,7 +1118,7 @@ Host names and the user name are variables in each formed
 config (~%host-name~, ~%user-name~); change them there, not
 in the pipeline.
 
-*** 13.1 Channels
+*** 15.1 Channels
 
 Copy ~channels.scm~ to ~~/.config/guix/channels.scm~ and run
 ~guix pull~. The introduction (commit + signing key) in the
@@ -1133,6 +1135,14 @@ not need nonguix at all, but the channel file is shared, so
 they will pull it anyway — that is a known wart, and the fix
 is per-machine channel files, not a reason to hide the
 dependency.
+
+The same file also carries *guix-science-nonfree* (CUDA
+toolkit for the NVIDIA machines, §13), introduction
+verified 2026-12-14 against that repo's README
+(codeberg.org/guix-science/guix-science-nonfree); its
+substitutes come from guix.bordeaux.inria.fr, whose key
+must be authorized per that README (or the toolkit builds
+locally / arrives via the build mesh, §12).
 
 Our own xlibre channel is staged in the same file, commented
 out — see §7.2. It is a local ~file://~ checkout for now, so

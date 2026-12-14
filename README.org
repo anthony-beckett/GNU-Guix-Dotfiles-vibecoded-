@@ -20,7 +20,7 @@ operating-system definition.
   (set-timezone "Australia/Adelaide")
   (use-nonguix-kernel)
   with-kde-desktop
-  (with-hardened-base #:gaming? #t)
+  (with-hardened-base #:tier 'gaming)
   (with-hardened-ssh
    #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
   (add-user (make-user %user-name)))   ; "ajbeckett"
@@ -55,7 +55,7 @@ Guix Home is in ~config/home/~ — see below.
 ** Layout
 
 #+BEGIN_SRC scheme
-channels.scm                 guix + nonguix channels
+channels.scm                 guix + nonguix + guix-science-nonfree
 config/                      top-level module path: (config ...)
   core.scm      %bare-minimum-os, form, apply-transforms, compose-transforms
   identity.scm  set-host-name, set-timezone, set-locale, set-keyboard-layout
@@ -80,7 +80,7 @@ config/                      top-level module path: (config ...)
   home.scm      %bare-minimum-home, form-home, with-home-bash,
                 with-home-dotfiles
   nonguix.scm   use-nonguix-kernel, use-iwlwifi-firmware-only,
-                with-nvidia — NON-FREE, see DOCUMENTATION.md §6
+                with-nvidia, with-steam — NON-FREE, see DOCUMENTATION.org §6
   systems/      the four formed operating-system configs (above)
   services/     custom system-level services (none yet)
   packages/     custom package definitions (none yet)
@@ -90,6 +90,9 @@ config/                      top-level module path: (config ...)
 files/          dotfiles deployed as-is into $HOME
 tests/
   transforms-test.scm   pipeline checks, run on Guix (see below)
+docs/diagrams/          PlantUML sources + rendered SVG
+README.org              this file
+DOCUMENTATION.org       design document
 #+END_SRC
 
 ** Writing a new transform
