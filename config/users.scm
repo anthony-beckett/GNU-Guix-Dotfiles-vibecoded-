@@ -30,7 +30,7 @@
                      (group "users")
                      (home-directory (string-append "/home/" name))
                      (supplementary-groups '("wheel" "netdev" "audio"
-                                             "video" "dialout" "cgroup")))
+                                             "video" "render" "dialout" "cgroup")))
   "Build a user-account for NAME.
 SSH authorized keys do not live on the user account -- Guix's
 user-account record has no such field.  They go to

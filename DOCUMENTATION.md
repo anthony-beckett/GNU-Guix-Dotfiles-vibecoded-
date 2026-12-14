@@ -101,6 +101,8 @@ config/                      top-level module path: (config ...)
   storage.scm                with-luks-root, with-encrypted-swap,
                              with-hibernate, with-zram
   containers.scm             with-podman (rootless Podman)
+  builds.scm                 build mesh: offload + publish + peers
+  gpu.scm                    with-rocm (AMD), with-cuda (NVIDIA)
   xlibre.scm                 with-xlibre — needs our xlibre channel
                              (separate repo), see §7.2 and §13.1
   home.scm                   %bare-minimum-home, form-home,
@@ -203,7 +205,7 @@ SDDM runs with `display-server "wayland"` (the KDE profile in
 `(config desktop)`), like the Alienware. That path is
 unverified on this GPU until the VM / first-boot test — if the
 login screen is blank or the session unstable, X11 is the
-fallback (§14).
+fallback (§16).
 
 No Wi-Fi and no Bluetooth on this desktop. No Wi-Fi firmware
 transform is applied and there is no Wi-Fi hardware here, and
@@ -277,6 +279,24 @@ hardened as far as BlueZ allows (§7.1). Swap is encrypted and
 hibernation is enabled (§8).
 
 ## 5. Security
+
+Two tiers (2026-12-14). **Dev** machines (ThinkPad, CRT
+desktop): as secure as is reasonable without sacrificing
+usability. **Gaming** machines (Ryzen, Alienware): secure
+enough, performance first. `(with-hardened-base #:tier
+'dev|'gaming)`; today the tier changes only the sysctl set
+(io_uring allowed on gaming). Firewall, Fail2Ban, key-only
+SSH, OpenDoas, LibreSSL tools are identical on both —
+a tier that dropped them would be a hole with a name.
+
+Pentest-driven additions (2026-12-14, from scanning the
+running Tumbleweed install and the router): SSH key-only
+was already here; **Fail2Ban** sshd jail added
+(`(with-fail2ban)`, Manual "Fail2Ban service": 5 failures
+/ 10 min → 1 h ban, LAN exempt); **firewall drop logging**
+(rate-limited `nft-drop:` kernel log) so scans are visible
+afterwards; publish port LAN-only (above). Router side,
+not config: remote admin off, UPnP off, WPS off.
 
 Goal: good security without sacrificing too much performance.
 Every measure below is small, cheap, and reversible. There is no
@@ -458,7 +478,7 @@ SDDM is the login manager on **every** machine (Anthony,
 machines, X11 greeter with the maldives theme (one of SDDM's
 own, so no KDE theme files needed) on the MATE machines. The
 sddm package is set explicitly to the Qt6 build everywhere
-(§14). `%desktop-services` ships GDM, so both desktop
+(§16). `%desktop-services` ships GDM, so both desktop
 profiles remove it (`remove-service gdm-service-type`) and add
 SDDM explicitly — `with-kde-desktop` and `with-mate-desktop`
 each do that as one composed transform. One login manager
@@ -555,6 +575,18 @@ flags trip over, test a MATE config in a VM, then add
 and uncomment their `(with-xlibre)` lines. Until then the
 MATE machines run stock Xorg. That is a deliberate, visible
 staging — not a silent fallback.
+
+CRT burn-in (CRT desktop, dev-only): phosphor wear from a
+static bright image is permanent; blanking beats animation.
+`(with-crt-burn-in-protection)` sets Xorg ServerFlags
+BlankTime 5 min, DPMS standby/suspend/off by 10 min
+(same `set-xorg-configuration` extension route as the
+modeline), `consoleblank=` for the TTY, and xscreensaver
+(blank mode) as visible proof the idle path works. Verify
+on the tube: `xset q`, and `xset dpms force off` must
+visibly blank it. Moderate brightness/contrast is real
+prevention; panel autohide (per-user, Guix Home) stops a
+panel stripe. No software undoes existing wear.
 
 ## 8. Storage: encryption, swap, hibernation, zram
 
@@ -669,7 +701,7 @@ extracts that from the operating-system configuration itself
 (the file-system entry for `/gnu`) and prepends it to the
 kernel and initrd paths in `grub.cfg`. That is documented
 behaviour, not a hope — but booting from a subvolume layout
-is still on the unverified list (§14) until a VM build has
+is still on the unverified list (§16) until a VM build has
 actually booted it.
 
 ## 9. Containers: Podman, Distrobox, Flatpak
@@ -842,7 +874,106 @@ directories at rest in the meantime. If any of these
 becomes the goal, it starts with the PAM/login hook, and
 it should be its own project, not a line in these configs.
 
-## 12. How to add a machine
+
+## 12. The build mesh: offload, publish, peer substitutes
+
+Every machine does all three (full mesh). Abstractly: with
+several machines, builds should run where the CPU is, and
+results should travel to the rest. Guix has both halves;
+most single-machine setups use neither.
+
+**Offload** (Manual §2.2.2). The daemon sends derivations
+to peer machines over SSH. Declared declaratively:
+`guix-configuration`'s `build-machines` field holds gexps
+evaluating to `build-machine` records (name, systems,
+host-key, user, speed, parallel-builds, private-key);
+Guix writes `/etc/guix/machines.scm`. Here:
+`(peer-build-machine ...)` + `(with-build-offloading)`,
+in `(config builds)`. Speed is relative — the scheduler
+prefers faster peers, so weight honestly. The daemon
+connects as root with a passphrase-free key at
+`/root/.ssh/guix-offload`; its public half goes in each
+peer's SSH `authorized-keys`. That is root-originated SSH
+as your user on every peer: mesh only machines you own.
+Peers need `guix` on PATH for the SSH user
+(`ssh peer guix repl --version` checks it). Test:
+`guix offload test`, `guix offload status`.
+
+**Publish** (Manual §9.11, §11.10.1).
+`guix-publish-service-type` serves the local store as
+substitutes, signed with `/etc/guix/signing-key.{pub,sec}`
+(generated on first boot; `generate-substitute-key?`
+defaults to `#t`; missing pair = service refuses to
+start). Here: `(with-substitute-publishing)`, port 8181,
+all interfaces — the firewall is the restriction:
+`(with-firewall #:extra-tcp-ports (list %publish-port))`
+accepts it from the LAN subnet only. Never publish to the
+internet by accident; a public address plus an open
+publish port serves your store to the world.
+
+**Fetch** (Manual §5.3, §5.3.3). Peers first, official
+servers fallback: `substitute-urls` and `authorized-keys`
+on `guix-configuration`, defaults appended. Here:
+`(with-peer-substitutes)`. `authorize-key?` defaults to
+`#t`, so `/etc/guix/acl` is managed from the config —
+declare peer signing keys in the formed config, not with
+`guix archive --authorize` by hand (reconfigure overwrites
+it). Trust, plainly: an authorized peer can serve you
+malicious substitutes for anything it builds. Own machines
+only.
+
+Why it matters here specifically: LibreSSL variants,
+XLibre, tuned/ROCm packages — anything built locally
+exists on no official server. Without publishing, every
+machine rebuilds them; without offloading, the weak
+machines rebuild them slowly. `(with-build-mesh)` composes
+the three; the pieces stay separate for a consume-only or
+serve-only machine. Placeholders in each formed config
+(host keys, signing keys, peer names) are CHANGE-ME and
+fail loudly at first use, not silently.
+
+## 13. GPU compute: ROCm on Ryzen, CUDA on NVIDIA
+
+**ROCm** is free and in Guix proper: the HIP/ROCm stack
+(40+ packages, 7.1.1) came from Guix-HPC, with a
+`--amd-gpu` transformation to target a GPU architecture
+(Manual §9.1). `(with-rocm)` in `(config gpu)` installs
+rocminfo, the HIP toolchain, MIOpen, rocBLAS/rocFFT/
+rocRAND, hipBLAS. Kernel side is amdgpu + firmware via
+`(use-nonguix-kernel)`. Get the card's identifier:
+`guix shell rocminfo -- rocm_agent_enumerator`, then build
+project packages with `--amd-gpu=<gfx-id>`; Guix's default
+target set may not include a consumer Radeon, which is
+the first suspect if a program sees no device.
+`HSA_OVERRIDE_GFX_VERSION` is a diagnostic workaround,
+not configuration. User needs the `render` group
+(`/dev/dri/renderD*`); `(config users)` adds it.
+
+**CUDA** is proprietary, in neither Guix nor nonguix.
+`cuda-toolkit` is in the **guix-science-nonfree** channel
+(channels.scm; introduction verified against that repo's
+README, 2026-12-14; substitutes from
+guix.bordeaux.inria.fr). `(with-cuda)` resolves it by
+specification, so a config without the channel fails at
+evaluation instead of silently lacking CUDA. Apply before
+`(with-nvidia)` so the mesa→nvda graft sees it. Driver
+side is nonguix's nvda; `libcuda.so` comes from the
+driver, and Guix CUDA programs commonly need `LD_PRELOAD`
+pointing at it (Guix-HPC tutorials) — nonguix sets search
+paths up, but verify with the first real program.
+Toolkit must not require a newer driver than nvda-580:
+compare `nvidia-smi` (max CUDA) with `nvcc --version`.
+
+**AI / computer-vision userland** (OpenCV, PyTorch, ONNX)
+is not in the system profile: it churns faster than the
+OS. Per-project `guix shell`/manifests (Cookbook ch. 7–8)
+against these toolchains. Whether Guix's pytorch/opencv
+variants are ROCm/CUDA-enabled at the pinned commits is
+unverified — check before planning around them; fallback
+is Distrobox/Podman with vendor wheels and GPU passthrough
+(§9), which is also the pragmatic route for CUDA Python.
+
+## 14. How to add a machine
 
 1. Copy the closest `config/systems/*.scm` file.
 2. Change the pipeline: host name, disk, desktop, hardware
@@ -860,7 +991,7 @@ it should be its own project, not a line in these configs.
    person (you, in six months) knows why that machine is the
    way it is.
 
-## 13. How to use it
+## 15. How to use it
 
 From the repo root, so `-L .` puts `(config ...)` on
 Guix's load path:
@@ -917,7 +1048,7 @@ are signed, the introduction goes in that entry and
 `.guix-authorizations` in the channel repo gets Anthony's
 key fingerprint (it ships as a placeholder template).
 
-## 14. What is still not verified
+## 16. What is still not verified
 
 Honest list, not a disclaimer to skip:
 
@@ -1047,3 +1178,18 @@ Honest list, not a disclaimer to skip:
   booted it yet. `guix system -L . vm` on any of the four
   configs is the check — and the subvolumes have to exist on
   the disk first (§8.4).
+
+- **2026-12-14 additions, unverified on Guix:** build mesh
+  (`config/builds.scm`), Fail2Ban, firewall drop logging +
+  LAN-only publish port, security tiers, CRT burn-in
+  protection, Steam on Alienware, ROCm package set,
+  CUDA via guix-science-nonfree. APIs checked against the
+  provided devel manual (edition c486ea4): `build-machines`,
+  `guix-publish-configuration`, `fail2ban-configuration`/
+  `fail2ban-jail-configuration`, `--amd-gpu`. Not checked:
+  ROCm package names beyond rocminfo/rocm-toolchain
+  (miopen/rocblas/rocfft/rocrand/hipblas from the ROCm
+  7.1.1 stack listing), `xscreensaver` package name,
+  `cuda-toolkit` resolution and driver pairing, DPMS on
+  the actual CRT, mesh placeholders (host/signing keys are
+  CHANGE-ME by design).

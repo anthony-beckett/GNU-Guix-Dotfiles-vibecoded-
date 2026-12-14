@@ -38,6 +38,19 @@
 ;;; re-check it there before trusting any other copy.
 
 (cons* (channel
+        ;; CUDA toolkit for the NVIDIA machines (config gpu).
+        ;; Introduction verified 2026-12-14 against the repo
+        ;; README (codeberg.org/guix-science/guix-science-nonfree).
+        ;; Substitutes: guix.bordeaux.inria.fr (authorize its
+        ;; key per that README, or via with-peer-substitutes).
+        (name 'guix-science-nonfree)
+        (url "https://codeberg.org/guix-science/guix-science-nonfree.git")
+        (introduction
+         (make-channel-introduction
+          "58661b110325fd5d9b40e6f0177cc486a615817e"
+          (openpgp-fingerprint
+           "CA4F 8CF4 37D7 478F DA05  5FD4 4213 7701 1A37 8446"))))
+       (channel
         (name 'nonguix)
         (url "https://gitlab.com/nonguix/nonguix")
         (introduction

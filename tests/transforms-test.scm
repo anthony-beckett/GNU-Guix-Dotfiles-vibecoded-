@@ -26,6 +26,8 @@
              (gnu services xorg)
              (gnu services linux)
              (gnu services containers)
+             (gnu services security)
+             (gnu services base)
              (config core)
              (config identity)
              (config services)
@@ -35,6 +37,7 @@
              (config security)
              (config storage)
              (config containers)
+             (config builds)
              (config home))
 
 ;;; Guix does not export the sddm-configuration-* or
@@ -243,5 +246,27 @@
     (and (= 1 (count (lambda (name) (string=? name "git")) names))
          (= 1 (count (lambda (name) (string=? name "curl")) names))
          (= 1 (count (lambda (name) (string=? name "wget")) names)))))
+
+
+(test-assert "with-substitute-publishing adds guix-publish"
+  (let ((os (form (with-substitute-publishing))))
+    (any (lambda (service)
+           (eq? (service-kind service)
+                guix-publish-service-type))
+         (operating-system-services os))))
+
+(test-assert "with-fail2ban adds fail2ban"
+  (let ((os (form (with-fail2ban))))
+    (any (lambda (service)
+           (eq? (service-kind service)
+                fail2ban-service-type))
+         (operating-system-services os))))
+
+(test-assert "with-crt-burn-in-protection sets consoleblank"
+  (let ((os (form with-mate-desktop (with-crt-monitor)
+                  (with-crt-burn-in-protection))))
+    (any (lambda (arg)
+           (string-prefix? "consoleblank=" arg))
+         (operating-system-kernel-arguments os))))
 
 (test-end "config")

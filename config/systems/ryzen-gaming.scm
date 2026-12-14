@@ -39,6 +39,8 @@
              (config security)
              (config storage)
              (config containers)
+             (config builds)
+             (config gpu)
              (config nonguix))
 
 (form
@@ -102,9 +104,45 @@
  ;; kernel.io_uring_disabled: games / Wine / Proton use io_uring.
  ;; SSH is included, hardened and key-only, so you can reach
  ;; this machine from the laptop.
- (with-hardened-base #:gaming? #t)
+ (with-hardened-base #:tier 'gaming
+                      #:extra-tcp-ports (list %publish-port))
  (with-hardened-ssh
   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
+
+ ;; --- build mesh: offload + publish + peer substitutes -------------
+ ;; Full mesh (2026-12-14): offload builds to the other
+ ;; machines, publish this machine's store, fetch peer
+ ;; substitutes first.  CHANGE-ME: real SSH host keys
+ ;; (/etc/ssh/ssh_host_ed25519_key.pub on each peer), real
+ ;; signing keys (/etc/guix/signing-key.pub after first
+ ;; boot), peer names resolving on the LAN, and the offload
+ ;; identity: /root/.ssh/guix-offload here, its public half
+ ;; in each peer's authorized-keys.  See (config builds).
+ (with-build-mesh
+  #:machines (list
+                    (peer-build-machine
+                     #:name "alienware-r15"
+                     #:host-key "ssh-ed25519 CHANGE-ME-alienware-r15-host-key"
+                     #:user %user-name
+                     #:speed 2.0
+                     #:parallel-builds 2)
+                    (peer-build-machine
+                     #:name "thinkpad-t450s"
+                     #:host-key "ssh-ed25519 CHANGE-ME-thinkpad-t450s-host-key"
+                     #:user %user-name
+                     #:speed 1.0
+                     #:parallel-builds 1)
+                    (peer-build-machine
+                     #:name "nvidia-crt"
+                     #:host-key "ssh-ed25519 CHANGE-ME-nvidia-crt-host-key"
+                     #:user %user-name
+                     #:speed 1.0
+                     #:parallel-builds 1))
+  #:urls (list "http://alienware-r15:8181" "http://thinkpad-t450s:8181" "http://nvidia-crt:8181")
+  #:signing-keys (list
+                    "CHANGE-ME-alienware-r15-signing-key.pub-contents"
+                    "CHANGE-ME-thinkpad-t450s-signing-key.pub-contents"
+                    "CHANGE-ME-nvidia-crt-signing-key.pub-contents"))
 
  ;; --- users -------------------------------------------------------------
  (add-user (make-user %user-name))
@@ -122,6 +160,13 @@
  ;; games go under ~/.local/share/guix-sandbox-home -- the
  ;; normal place, nothing special done about it).
  (with-steam)
+
+ ;; --- GPU compute: ROCm ----------------------------------------------
+ ;; HIP/ROCm from Guix proper, for AI / computer vision.
+ ;; Get this GPU's gfx identifier with
+ ;; `guix shell rocminfo -- rocm_agent_enumerator' and build
+ ;; project packages with --amd-gpu=<id> (see (config gpu)).
+ (with-rocm)
 
  ;; --- globally-installed packages ----------------------------------------
  ;; Librewolf (not Firefox), Emacs, LaTeX, the dev tools, the

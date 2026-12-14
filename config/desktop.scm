@@ -19,6 +19,7 @@
   #:use-module (gnu services ssh)
   #:use-module (gnu services networking)
   #:use-module (gnu services xorg)
+  #:use-module (gnu packages)
   #:use-module (gnu packages display-managers)
   #:use-module (config core)
   #:use-module (config services)
@@ -32,7 +33,8 @@
             without-bluetooth
             with-hardened-bluetooth
             with-kde-desktop
-            with-mate-desktop))
+            with-mate-desktop
+            with-crt-burn-in-protection))
 
 (define (use-desktop-services)
   "Return a transform replacing the service list with
@@ -223,3 +225,64 @@ it is not exported.  The extension route needs no accessor.)"
                       (remove-service gdm-service-type)
                       (with-mate)
                       (with-sddm)))
+
+;;; --- CRT burn-in protection ---------------------------------------------
+;;;
+;;; Burn-in is uneven phosphor wear: a bright static image
+;;; wears the spots it lights, permanently.  The hierarchy of
+;;; prevention, strongest first:
+;;;   1. Display off (DPMS).  A dark tube wears nothing.
+;;;   2. Blank screen.  Same wear argument, tube still powered.
+;;;   3. Moving screensaver.  Changes the image, still drives
+;;;      the phosphors -- better than a static desktop, worse
+;;;      than blank.  Included because it is visible proof the
+;;;      idle path works, not because animation protects.
+;;; So: short BlankTime, DPMS standby/suspend/off shortly
+;;; after, consoleblank for the TTY, and a blank-capable
+;;; screensaver package.  Verify on the real tube:
+;;; `xset q' shows the timeouts, `xset dpms force off' must
+;;; visibly blank it -- settings existing does not prove the
+;;; monitor/GPU chain honours DPMS.  Keep brightness/contrast
+;;; moderate; no software undoes existing wear.  Panel
+;;; autohide (MATE settings) stops the panel/clock wearing a
+;;; stripe; that is per-user, so it lives in Guix Home
+;;; dotfiles, not here.
+
+(define* (with-crt-burn-in-protection #:key (blank-minutes 5)
+                                      (off-minutes 10))
+  "Return a transform protecting a CRT from burn-in: Xorg
+ServerFlags blanking after BLANK-MINUTES and DPMS
+standby/suspend/off by OFF-MINUTES, merged into SDDM's X
+configuration by the same extension route as
+with-crt-monitor; consoleblank for the virtual console;
+and the xscreensaver package (blank mode).  Apply after
+the desktop profile and with-crt-monitor.  MATE machines
+only -- this is X11 configuration."
+  (compose-transforms
+   (add-service
+    (set-xorg-configuration
+     (xorg-configuration
+      (modules '())
+      (fonts '())
+      (extra-config
+       (list "Section \"ServerFlags\""
+             (string-append "  Option \"BlankTime\" \""
+                            (number->string blank-minutes) "\"")
+             (string-append "  Option \"StandbyTime\" \""
+                            (number->string off-minutes) "\"")
+             (string-append "  Option \"SuspendTime\" \""
+                            (number->string off-minutes) "\"")
+             (string-append "  Option \"OffTime\" \""
+                            (number->string off-minutes) "\"")
+             "EndSection")))
+     sddm-service-type))
+   (lambda (os)
+     (operating-system (inherit os)
+       (kernel-arguments
+        (cons (string-append "consoleblank="
+                             (number->string
+                              (* 60 blank-minutes)))
+              (operating-system-kernel-arguments os)))
+       (packages
+        (cons (specification->package "xscreensaver")
+              (operating-system-packages os)))))))

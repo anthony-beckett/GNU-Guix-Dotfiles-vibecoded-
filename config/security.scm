@@ -41,6 +41,7 @@
   #:use-module (gnu services sysctl)
   #:use-module (gnu services networking)
   #:use-module (gnu services ssh)
+  #:use-module (gnu services security)
   #:use-module (guix gexp)
   #:use-module (guix packages)
   #:use-module (srfi srfi-1)
@@ -55,6 +56,7 @@
             with-hardened-sysctl
             with-firewall
             with-hardened-ssh
+            with-fail2ban
             with-libressl-tools
             with-hardened-base))
 
@@ -231,32 +233,55 @@ one.  With #:gaming? #t, the io_uring sysctl is left out."
 ;;; so the rule is right on all four -- if a machine ever stops
 ;;; running SSH, delete the "tcp dport ssh accept" line there.
 
-(define (with-firewall)
+(define* (with-firewall #:key (extra-tcp-ports '())
+                        (lan-subnet "192.168.20.0/24")
+                        (log-drops? #t))
   "Return a transform adding an nftables firewall: drop inbound
-by default, allow loopback, established/related, ICMP, and SSH."
+by default, allow loopback, established/related, ICMP, and SSH.
+EXTRA-TCP-PORTS is a list of additional inbound TCP ports,
+each accepted only from LAN-SUBNET -- the substitute-publish
+port (config builds) is the intended use, and LAN-only is
+the point: a publish service reachable from the internet
+serves your store to the world.  Set LAN-SUBNET to your real
+LAN; the default is this project's.  LOG-DROPS? rate-limits
+a kernel log line for dropped inbound packets, so a port
+scan is visible in the journal afterwards (pentest finding,
+2026-12-14: the scan was only visible because services
+logged; the firewall itself said nothing)."
   (add-service
    (service nftables-service-type
             (nftables-configuration
              (ruleset
-              (plain-file "nftables.conf"
-                          "table inet filter {
-  chain input {
-    type filter hook input priority 0; policy drop;
-    ct state invalid drop
-    ct state { established, related } accept
-    iifname \"lo\" accept
-    ip protocol icmp accept
-    ip6 nexthdr icmpv6 accept
-    tcp dport ssh accept
-  }
-  chain forward {
-    type filter hook forward priority 0; policy drop;
-  }
-  chain output {
-    type filter hook output priority 0; policy accept;
-  }
-}
-"))))))
+              (plain-file
+               "nftables.conf"
+               (string-append
+                "table inet filter {\n"
+                "  chain input {\n"
+                "    type filter hook input priority 0; policy drop;\n"
+                "    ct state invalid drop\n"
+                "    ct state { established, related } accept\n"
+                "    iifname \"lo\" accept\n"
+                "    ip protocol icmp accept\n"
+                "    ip6 nexthdr icmpv6 accept\n"
+                "    tcp dport ssh accept\n"
+                (apply string-append
+                       (map (lambda (port)
+                              (string-append
+                               "    ip saddr " lan-subnet
+                               " tcp dport " (number->string port)
+                               " accept\n"))
+                            extra-tcp-ports))
+                (if log-drops?
+                    "    limit rate 5/minute log prefix \"nft-drop: \" level info\n"
+                    "")
+                "  }\n"
+                "  chain forward {\n"
+                "    type filter hook forward priority 0; policy drop;\n"
+                "  }\n"
+                "  chain output {\n"
+                "    type filter hook output priority 0; policy accept;\n"
+                "  }\n"
+                "}\n")))))))
 
 ;;; --- hardened SSH --------------------------------------------------------
 ;;;
@@ -285,15 +310,53 @@ over SSH at all."
              (allow-agent-forwarding? #f)
              (allow-tcp-forwarding? #f)))))
 
+;;; --- fail2ban -----------------------------------------------------------
+;;;
+;;; SSH is key-only, so password guessing cannot succeed --
+;;; but it can still fill logs and, on the Tumbleweed install
+;;; this config replaces, password auth was on (pentest,
+;;; 2026-12-14).  Fail2Ban (Manual, "Fail2Ban service",
+;;; (gnu services security)) bans sources that fail
+;;; repeatedly, whichever auth method they are abusing.
+;;; LAN sources are ignored: locking yourself out of your own
+;;; machines for a typo'd key helps nobody.
+
+(define* (with-fail2ban #:key (lan-subnet "192.168.20.0/24"))
+  "Return a transform adding Fail2Ban with an sshd jail:
+5 failures in 10 minutes bans the source for an hour,
+except sources on LAN-SUBNET."
+  (add-service
+   (service fail2ban-service-type
+            (fail2ban-configuration
+             (extra-jails
+              (list (fail2ban-jail-configuration
+                     (name "sshd")
+                     (enabled? #t)
+                     (max-retry 5)
+                     (find-time "10m")
+                     (ban-time "1h")
+                     (ignore-ip (list "127.0.0.1/8"
+                                      lan-subnet)))))))))
+
 ;;; --- the base security profile -------------------------------------------
 ;;;
 ;;; One function for the security baseline every machine in this
-;;; project gets.  Gaming machines pass #:gaming? #t (sysctl only);
-;;; everything else is identical.
-(define* (with-hardened-base #:key (gaming? #f))
+;;; project gets.  Two tiers (2026-12-14): 'dev machines are as
+;;; secure as is reasonable without sacrificing usability;
+;;; 'gaming machines are secure enough, performance first.
+;;; Today the tier changes exactly one thing -- the sysctl set
+;;; (io_uring) -- plus nothing else, deliberately: a tier that
+;;; silently drops the firewall or fail2ban on gaming machines
+;;; would be a hole with a name.  Add tier differences here,
+;;; explicitly, as they are decided.
+(define* (with-hardened-base #:key (tier 'dev) (gaming? #f)
+                             (extra-tcp-ports '()))
   (compose-transforms (with-opendoas)
                       (without-sudo)
                       (with-hardened-kernel-arguments)
-                      (with-hardened-sysctl #:gaming? gaming?)
-                      (with-firewall)
+                      (with-hardened-sysctl
+                       #:gaming? (or gaming? (eq? tier 'gaming)))
+                      (with-firewall
+                       #:extra-tcp-ports extra-tcp-ports)
+                      (with-fail2ban)
                       (with-libressl-tools)))

@@ -70,6 +70,8 @@ config/                      top-level module path: (config ...)
   storage.scm   with-luks-root, with-encrypted-swap,
                 with-hibernate, with-zram, with-btrfs-layout
   containers.scm  with-podman (rootless Podman)
+  builds.scm    build mesh: offload + publish + peer substitutes
+  gpu.scm       with-rocm (AMD), with-cuda (NVIDIA)
   xlibre.scm    with-xlibre — staged, needs our xlibre channel
                 (~/Projects/guix-xlibre, its own repo)
   home.scm      %bare-minimum-home, form-home, with-home-bash,

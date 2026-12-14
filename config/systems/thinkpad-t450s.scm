@@ -35,6 +35,8 @@
              (config security)
              (config storage)
              (config containers)
+             (config builds)
+             (config gpu)
              (config nonguix))
 
 (form
@@ -117,9 +119,45 @@
  ;; Full hardened base, plus hardened SSH (key-only -- the key
  ;; is in (config users), wired in below).
  ;; The firewall already allows inbound SSH.
- (with-hardened-base)
+ (with-hardened-base #:tier 'dev
+                      #:extra-tcp-ports (list %publish-port))
  (with-hardened-ssh
   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
+
+ ;; --- build mesh: offload + publish + peer substitutes -------------
+ ;; Full mesh (2026-12-14): offload builds to the other
+ ;; machines, publish this machine's store, fetch peer
+ ;; substitutes first.  CHANGE-ME: real SSH host keys
+ ;; (/etc/ssh/ssh_host_ed25519_key.pub on each peer), real
+ ;; signing keys (/etc/guix/signing-key.pub after first
+ ;; boot), peer names resolving on the LAN, and the offload
+ ;; identity: /root/.ssh/guix-offload here, its public half
+ ;; in each peer's authorized-keys.  See (config builds).
+ (with-build-mesh
+  #:machines (list
+                    (peer-build-machine
+                     #:name "cyberia"
+                     #:host-key "ssh-ed25519 CHANGE-ME-cyberia-host-key"
+                     #:user %user-name
+                     #:speed 4.0
+                     #:parallel-builds 4)
+                    (peer-build-machine
+                     #:name "alienware-r15"
+                     #:host-key "ssh-ed25519 CHANGE-ME-alienware-r15-host-key"
+                     #:user %user-name
+                     #:speed 2.0
+                     #:parallel-builds 2)
+                    (peer-build-machine
+                     #:name "nvidia-crt"
+                     #:host-key "ssh-ed25519 CHANGE-ME-nvidia-crt-host-key"
+                     #:user %user-name
+                     #:speed 1.0
+                     #:parallel-builds 1))
+  #:urls (list "http://cyberia:8181" "http://alienware-r15:8181" "http://nvidia-crt:8181")
+  #:signing-keys (list
+                    "CHANGE-ME-cyberia-signing-key.pub-contents"
+                    "CHANGE-ME-alienware-r15-signing-key.pub-contents"
+                    "CHANGE-ME-nvidia-crt-signing-key.pub-contents"))
 
  ;; --- users -------------------------------------------------------------
  (add-user (make-user %user-name
