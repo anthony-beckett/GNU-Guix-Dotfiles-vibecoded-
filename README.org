@@ -145,10 +145,13 @@ make home
 #+END_SRC
 
 Before reconfiguring, change the CHANGE-ME items in that
-machine's file: disk labels and LUKS UUIDs. Find the real
-labels with ~lsblk -f~ on the target machine, and the LUKS
-UUIDs with ~cryptsetup luksUUID /dev/...~ after creating the
-volumes. Host names and the user name are variables
+machine's file: disk labels and LUKS UUIDs, plus the build
+mesh's peer SSH host keys, peer signing keys, and offload
+identity (see the CHANGE-ME note above ~(with-build-mesh)~
+in that file). Find the real labels with ~lsblk -f~ on the
+target machine, and the LUKS UUIDs with
+~cryptsetup luksUUID /dev/...~ after creating the volumes.
+~grep -rn CHANGE-ME config/systems/~ lists everything left. Host names and the user name are variables
 (~%host-name~, ~%user-name~) at the top of each formed config.
 
 ** Guix Home

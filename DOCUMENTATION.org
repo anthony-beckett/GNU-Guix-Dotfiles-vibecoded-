@@ -1111,9 +1111,13 @@ make check
 #+END_SRC
 
 Before reconfiguring any machine, change its CHANGE-ME items:
-disk labels and LUKS UUIDs. Find the real labels with `lsblk
+disk labels and LUKS UUIDs, plus the build mesh's peer SSH
+host keys, peer signing keys, and offload identity (see the
+CHANGE-ME note above ~(with-build-mesh)~ in that machine's
+file, and §12). Find the real labels with `lsblk
 -f` on the target machine, and the LUKS UUIDs with
 ~cryptsetup luksUUID /dev/...~ after creating the volumes.
+~grep -rn CHANGE-ME config/systems/~ lists everything left.
 Host names and the user name are variables in each formed
 config (~%host-name~, ~%user-name~); change them there, not
 in the pipeline.

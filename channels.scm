@@ -1,9 +1,9 @@
 ;;; channels.scm --- channels for this project
 ;;;
 ;;; Copy (or symlink) this file to ~/.config/guix/channels.scm,
-;;; then run `guix pull`.  It is the ONLY place nonguix is
-;;; introduced: the FOSS-only machines never need it, the
-;;; NVIDIA / Radeon machines do, and keeping it in one file makes
+;;; then run `guix pull`.  It is the ONLY place nonguix and
+;;; guix-science-nonfree are introduced: the FOSS-only
+;;; machines never need them, the NVIDIA / Radeon machines do, and keeping it in one file makes
 ;;; that tradeoff visible instead of buried in a config.
 ;;;
 ;;; The xlibre channel (XLibre for the MATE machines) is
