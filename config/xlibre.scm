@@ -58,7 +58,6 @@
   #:use-module (gnu)
   #:use-module (gnu system)
   #:use-module (gnu services)
-  #:use-module (rnrs records procedural)
   #:use-module (gnu services sddm)
   #:use-module (gnu services xorg)
   #:use-module (srfi srfi-1)
@@ -98,14 +97,13 @@ guix-xlibre channel; see the header comment."
            (sddm-configuration
             (inherit config)
             (xorg-configuration
-             ;; record-accessor takes a field index, not a name.
-             (let* ((rtd (record-type-descriptor config))
-                    (index (list-index
-                            (lambda (name)
-                              (eq? name 'xorg-configuration))
-                            (vector->list
-                             (record-type-field-names rtd))))
-                    (xorg ((record-accessor rtd index) config)))
+             ;; Guile core record-accessor takes a field name;
+             ;; do not import (rnrs records procedural), whose
+             ;; index-based version shadows it.
+             (let ((xorg ((record-accessor
+                           (record-type-descriptor config)
+                           'xorg-configuration)
+                          config)))
                (xorg-configuration
                 (inherit xorg)
                 (server xlibre-server)

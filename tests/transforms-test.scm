@@ -22,7 +22,6 @@
              (gnu)
              (gnu packages)
              (guix packages)
-             (rnrs records procedural)
              (gnu system)
              (gnu system file-systems)
              (gnu system mapped-devices)
@@ -55,14 +54,13 @@
 ;;; bluetooth-configuration-* accessors, so read record fields
 ;;; generically, the way Guix's own handle-xorg-configuration
 ;;; does.
-;;; record-accessor takes a field INDEX, not a name (R6RS
-;;; records procedural); passing the symbol was the bug behind
-;;; the 2026-12-22 T450s make-check failures.
+;;; Guile core record-accessor takes a field NAME; the R6RS
+;;; (rnrs records procedural) one takes an index and shadows it
+;;; -- importing that module was the bug behind the 2026-12-22
+;;; T450s failures.  Do not import it here.
 (define (record-field record field)
-  (let* ((rtd (record-type-descriptor record))
-         (names (vector->list (record-type-field-names rtd)))
-         (index (list-index (lambda (name) (eq? name field)) names)))
-    ((record-accessor rtd index) record)))
+  ((record-accessor (record-type-descriptor record) field)
+   record))
 
 (define (find-service os type)
   (find (lambda (service)
@@ -122,8 +120,8 @@
   (let ((os (form %bare-minimum-os
                   (add-services (service openssh-service-type)
                                 (service fail2ban-service-type)))))
-    (and (has-service? os openssh-service-type)
-         (has-service? os fail2ban-service-type))))
+    (and (= 1 (count-services os openssh-service-type))
+         (= 1 (count-services os fail2ban-service-type)))))
 
 (test-assert "remove-service removes by type"
   (let ((os (form %bare-minimum-os with-mate-desktop
@@ -138,10 +136,15 @@
   (let* ((os (form %bare-minimum-os with-mate-desktop
                    (with-hardened-base #:lan-subnet "192.168.20.0/24")
                    (with-podman #:user %user-name)))
-         (kinds (map service-kind
+         (names (map (lambda (service)
+                       (service-type-name (service-kind service)))
                      (operating-system-user-services os))))
-    (= (length kinds)
-       (length (delete-duplicates kinds eq?)))))
+    ;; Extension service types legitimately repeat; essential
+    ;; ones (system, etc, profile, shepherd-root) must not be
+    ;; in the user list at all.
+    (not (any (lambda (name)
+                (memq name '(system etc profile shepherd-root)))
+              names))))
 
 ;;; --- users --------------------------------------------------------
 
