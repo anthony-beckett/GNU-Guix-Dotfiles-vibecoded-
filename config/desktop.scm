@@ -126,8 +126,8 @@ need Bluetooth, but as locked down as BlueZ allows:
     turn it on only when you are about to pair something;
   - discoverable-timeout 60 and pairable-timeout 60 -- a mode
     once entered ends after a minute.  (0 would mean forever:
-    BlueZ org.bluez.Adapter(5) -- "a value of zero means the
-    timeout is disabled".  An earlier version set 0 believing
+    BlueZ org.bluez.Adapter(5) -- \"a value of zero means the
+    timeout is disabled\".  An earlier version set 0 believing
     it meant never; it meant the opposite.)  Timeouts bound a
     mode, they do not prevent entering it; auto-enable? #f is
     what keeps the adapter off until wanted;
