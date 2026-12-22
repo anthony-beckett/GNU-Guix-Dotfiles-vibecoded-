@@ -8,7 +8,7 @@
 ;;;
 ;;; Flatpak and Distrobox are not services -- they are packages,
 ;;; added to the formed configs' package lists.  Flatpak also
-;;; needs a remote before it is useful; that is a per-user
+;;; needs a remote before it is useful; that is a user
 ;;; command, run once after first login:
 ;;;   flatpak remote-add --user --if-not-exists flathub \
 ;;;     https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -46,7 +46,7 @@
   #:use-module (config services)
   #:export (with-podman))
 
-(define* (with-podman #:key (user "ajbeckett"))
+(define* (with-podman #:key user)
   "Return a transform adding rootless Podman for USER: the
 podman service with subordinate UIDs/GIDs for that user, plus
 the iptables service Podman needs to share container ports.

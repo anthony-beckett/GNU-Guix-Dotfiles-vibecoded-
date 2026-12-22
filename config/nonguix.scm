@@ -47,15 +47,20 @@ firmware.  Do not use it on a machine that can run linux-libre."
     (operating-system (inherit os)
       (kernel linux)
       (initrd microcode-initrd)
-      (firmware (list linux-firmware)))))
+      (firmware (cons linux-firmware %base-firmware)))))
 
 (define (use-iwlwifi-firmware-only)
   "Return a transform adding only the iwlwifi firmware (Intel
-Wi-Fi) to the base firmware, keeping the linux-libre kernel.
-For the ThinkPad T450s if you want Wi-Fi without taking the
-whole linux-firmware set and the non-free kernel.  If you would
-rather stay fully FOSS on that laptop, do not use this -- use
-Ethernet, or a USB Wi-Fi adapter with free firmware (ath9k)."
+Wi-Fi) to the base firmware.  WARNING, learned 2026-12-20:
+this does NOT enable Intel Wi-Fi on linux-libre -- the libre
+kernel is deblobbed, the iwlwifi firmware-loading path is
+removed, and it will not load the firmware even with the
+files present.  Intel Wi-Fi (and Intel Bluetooth firmware)
+needs the non-libre kernel: use-nonguix-kernel, which the
+ThinkPad now uses.  This transform is only useful paired
+with a non-libre kernel as a smaller-than-linux-firmware
+alternative.  Fully FOSS Wi-Fi means Ethernet, or a USB
+adapter with free firmware (ath9k)."
   (lambda (os)
     (operating-system (inherit os)
       (firmware (cons* iwlwifi-firmware
@@ -108,9 +113,13 @@ see, and packages added after it are not grafted."
   (nonguix-transformation-nvidia #:driver driver
                                  #:configure-xorg? configure-xorg?))
 
-(define (with-steam)
+(define* (with-steam #:key (package-name "steam"))
   "Return a transform adding Steam (from nonguix) to the global
-profile.  Steam is non-free, and in nonguix it runs in a Guix
+profile.  PACKAGE-NAME is "steam" on a mesa machine; on an
+NVIDIA machine pass the per-driver variant nonguix publishes
+(e.g. "steam-nvidia@580"), which carries the driver support
+the container needs -- plain steam there contradicts upstream
+guidance.  Steam is non-free, and in nonguix it runs in a Guix
 container: games install under ~/.local/share/guix-sandbox-home,
 and an extra drive for a Steam library can be shared into the
 container with GUIX_SANDBOX_EXTRA_SHARES=/some/other/drive.
@@ -119,5 +128,5 @@ needed; on an NVIDIA machine, apply the NVIDIA transformation
 to the steam package as well (see DOCUMENTATION.org)."
   (lambda (os)
     (operating-system (inherit os)
-      (packages (cons (specification->package "steam")
+      (packages (cons (specification->package package-name)
                       (operating-system-packages os))))))

@@ -2,18 +2,22 @@
 #
 #   make check          run the pipeline tests (via guix shell, so
 #                       (gnu ...) modules resolve)
-#   make build          build all four formed configs
+#   make build          build all four machine instantiations
 #   make vm             build a VM image of the ThinkPad config
-#   make build-<name>   build one formed config, e.g. make build-ryzen-gaming
+#   make build-<name>   build one machine, e.g. make build-cyberia
 #   make home           reconfigure Guix Home from config/home/ajbeckett.scm
 #   make home-build     build the home environment without installing it
+#   make manual         compile DOCUMENTATION.org to DOCUMENTATION.pdf
+#                       (pandoc + typst; see below)
 
-GUILE ?= guile
-GUIX  ?= guix
+GUILE  ?= guile
+GUIX   ?= guix
+PANDOC ?= pandoc
+TYPST  ?= typst
 
-SYSTEMS = thinkpad-t450s ryzen-gaming nvidia-crt alienware-r15
+SYSTEMS = cyberia thinkpad-t450s nvidia-crt alienware-15r1
 
-.PHONY: check build vm home home-build $(addprefix build-,$(SYSTEMS))
+.PHONY: check build vm home home-build manual $(addprefix build-,$(SYSTEMS))
 
 check:
 	$(GUIX) shell guile guix -- guile -L . tests/transforms-test.scm
@@ -31,3 +35,19 @@ home:
 
 home-build:
 	$(GUIX) home -L . build config/home/ajbeckett.scm
+
+# The programming manual: Org -> typst (pandoc) -> PDF (typst).
+# docs/manual-header.typ carries the page setup (A4, one reference
+# entry per page).  Diagram PNGs in docs/diagrams/ are rendered
+# from the PlantUML sources beside them (JRE + PlantUML jar,
+# -Playout=smetana); the manual contains rendered diagrams only.
+# On Guix, pandoc and typst are the package names to try first
+# (unverified -- this target was exercised with downloaded
+# pandoc 3.6.4 / typst 0.13.1 binaries, not Guix packages).
+manual: DOCUMENTATION.pdf
+
+DOCUMENTATION.pdf: DOCUMENTATION.org docs/manual-header.typ $(wildcard docs/diagrams/*.png)
+	$(PANDOC) DOCUMENTATION.org -H docs/manual-header.typ \
+		-V papersize=a4 --toc --toc-depth=1 -o DOCUMENTATION.typ
+	$(TYPST) compile DOCUMENTATION.typ DOCUMENTATION.pdf
+	rm -f DOCUMENTATION.typ

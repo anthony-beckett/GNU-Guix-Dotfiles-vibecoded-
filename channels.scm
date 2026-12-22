@@ -1,10 +1,26 @@
 ;;; channels.scm --- channels for this project
 ;;;
 ;;; Copy (or symlink) this file to ~/.config/guix/channels.scm,
-;;; then run `guix pull`.  It is the ONLY place nonguix and
-;;; guix-science-nonfree are introduced: the FOSS-only
-;;; machines never need them, the NVIDIA / Radeon machines do, and keeping it in one file makes
-;;; that tradeoff visible instead of buried in a config.
+;;; then run `guix pull`.  Root needs it too: `doas guix system
+;;; reconfigure` evaluates with root's Guix, so copy it to
+;;; /root/.config/guix/channels.scm and `guix pull` as root as
+;;; well, or reconfigure cannot find the (nongnu ...) modules
+;;; even though the user's pull works.
+;;;
+;;; It is the ONLY place nonguix and guix-science-nonfree are
+;;; introduced.  Every machine here currently needs nonguix
+;;; (kernel/firmware/driver/Steam); the NVIDIA machines also
+;;; need guix-science-nonfree for CUDA.  Keeping it in one file
+;;; makes that tradeoff visible instead of buried in a config.
+;;;
+;;; Substitutes: neither channel's substitute server is wired
+;;; into the system configs yet -- substitutes.nonguix.org and
+;;; guix.bordeaux.inria.fr, with their signing keys, still need
+;;; declaring via (with-peer-substitutes) in each machine file
+;;; (authorize-key? defaults to #t, so a manual
+;;; `guix archive --authorize` would be overwritten on
+;;; reconfigure).  Until then those packages build locally.
+;;; CHANGE-ME: add both URLs + keys from the channel READMEs.
 ;;;
 ;;; The xlibre channel (XLibre for the MATE machines) is
 ;;; Anthony's own, staged below, commented out.  It lives in

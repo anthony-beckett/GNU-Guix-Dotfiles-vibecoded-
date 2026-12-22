@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 3 — Sequence: instantiating a machine
+
+actor "guix system\n-L . build" as CLI
+participant "config/systems/\ncyberia.scm" as FILE
+participant "(config core)\nform" as FORM
+participant "%cyberia\n(machine definition)" as BARE
+participant "transforms\n(left to right)" as TR
+participant "operating-system\nrecord" as OS
+
+CLI -> FILE : load (evaluates to a record)
+FILE -> FORM : (form %cyberia t1 t2 ... tn)
+FORM -> BARE : base definition
+loop each transform, in list order
+  FORM -> TR : (transform acc)
+  TR -> OS : (operating-system (inherit acc)\n(changed fields only))
+  OS --> TR : new record
+  TR --> FORM : acc'
+end
+FORM --> FILE : operating-system
+FILE --> CLI : record
+CLI -> CLI : lower to derivations,\nbuild system profile
+note over TR, OS
+  Profiles (with-kde-desktop, with-hardened-base)
+  are transforms whose body runs the same loop
+  over their own sub-pipeline.
+  Later transforms see — and may replace —
+  everything earlier ones set. Hence the ordering
+  rules: desktop profile early (it replaces the
+  service list), NVIDIA last (graft sees packages).
+end note
+@enduml

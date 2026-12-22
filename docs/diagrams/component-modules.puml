@@ -1,0 +1,48 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+skinparam componentStyle rectangle
+title Figure 2 — Component diagram: modules and dependencies
+top to bottom direction
+
+component "config/systems/*.scm\n4 machine instantiations" as systems
+component "config/home/ajbeckett.scm\nhome instantiation" as fhome
+component "tests/transforms-test.scm" as tests
+component "channels.scm" as channels
+
+package "config/ — transform library (module path: repo root, -L .)" {
+  component "Leaf modules\nusers · storage · nonguix · xlibre" as leaf
+  component "Profile / composite modules\ndesktop · security · containers\nbuilds · gpu" as prof
+  component "(config home)\nhome transforms" as home
+  component "(config core)\nform · apply · compose" as core
+  component "(config services)\nadd-service · remove-service" as services
+  component "(config packages)\nadd-packages" as packages
+}
+database "Channels\nguix · nonguix\nguix-science-nonfree\nown xlibre (staged)" as chans
+
+systems --> leaf
+systems --> prof
+systems --> core
+fhome --> home
+tests --> prof
+tests --> core
+prof --> core
+prof --> services
+prof --> packages
+channels --> chans
+leaf ..> chans : nonguix / xlibre\nneed their channel
+note bottom
+  Arrows point from user to used. Inside the library,
+  composite modules build on core/services/packages;
+  leaf modules depend only on Guix itself (plus, for
+  nonguix and xlibre, their channel — importing either
+  without the channel fails to load, deliberately).
+  Instantiations import the library; nothing
+  imports an instantiation.
+end note
+@enduml

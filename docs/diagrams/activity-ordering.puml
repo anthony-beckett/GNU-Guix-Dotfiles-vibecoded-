@@ -1,0 +1,47 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 8 — Activity: pipeline ordering rules
+
+start
+:Machine definition, literally:\nhost name, storage, bootloader;
+:(in the instantiation file, not the pipeline);
+:Kernel / firmware choice
+(nonguix kernel or iwlwifi-only);
+:Desktop profile
+(REPLACES service list wholesale —
+everything service-shaped before
+this point is discarded);
+:Bluetooth choice, swap / hibernate / zram;
+:Hardened base + hardened SSH
+(firewall opens publish port);
+:Build mesh;
+:User account;
+:Podman;
+:Packages (dev tools, LaTeX,
+Steam, ROCm / CUDA);
+if (NVIDIA machine?) then (yes)
+  :(with-nvidia) — after desktop and
+  packages, so services survive and
+  the mesa->nvda graft sees packages;
+  if (X11 display manager?) then (yes)
+    :CRT modeline, burn-in protection,
+    staged (with-xlibre);
+  endif
+endif
+:Operating-system record;\nGuix builds the file;
+stop
+note right
+  The two ordering traps that bite:
+  1. use-desktop-services discards earlier services.
+  2. with-nvidia only grafts packages already present.
+  X-config extensions (NVIDIA module, CRT modeline,
+  burn-in flags) merge in Guix, in any order,
+  once SDDM exists.
+end note
+@enduml

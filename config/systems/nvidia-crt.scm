@@ -1,83 +1,174 @@
-;;; config/systems/nvidia-crt.scm --- FORMED: old NVIDIA desktop + CRT monitor
+;;; config/systems/nvidia-crt.scm --- INSTANTIATION: NVIDIA + CRT desktop
 ;;;
 ;;; Old desktop, NVIDIA GTX 1060 (Pascal), MATE, and a Sony
 ;;; Trinitron CRT.  This is the weakest machine, and the most
 ;;; awkward: proprietary driver, X11 only, and a display that
 ;;; needs a real modeline.  Encrypted root; no swap, no zram --
-;;; the CPU is too weak for compression to be a win.
+;;; the CPU is too weak for compression to be a win.  Dev-only,
+;;; with CRT burn-in protection.
+;;;
+;;; This file is the machine: its particularities -- host name,
+;;; storage, bootloader, CRT modeline -- are defined literally
+;;; below as %nvidia-crt (and in the with-crt-monitor call),
+;;; then passed through the pipeline of shared transforms in
+;;; the same file.  Guix builds it:
 ;;;
 ;;;   guix system -L . build config/systems/nvidia-crt.scm
 ;;;   guix system -L . vm config/systems/nvidia-crt.scm
 ;;;   doas guix system -L . reconfigure config/systems/nvidia-crt.scm
 ;;;
-;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
-;;; root file system must be labelled "guix-root" and the EFI
-;;; partition "EFI" as written, or change the labels in the
-;;; transforms; and the LUKS UUID in (with-luks-root) must be
-;;; replaced with the real one from `cryptsetup luksUUID`.  If
-;;; this machine is BIOS-only, swap use-efi-bootloader for
-;;; (use-bios-bootloader "/dev/sda") and drop the EFI file system.
+;;; CHANGE-ME (disks): %luks-uuid below must be replaced with the
+;;; real one from `cryptsetup luksUUID /dev/<partition>`, the
+;;; EFI partition must be labelled "EFI" (or change the label
+;;; below), and the volume must be formatted LUKS2 with PBKDF2
+;;; (see (config storage)).  If this machine is BIOS-only,
+;;; replace grub-efi-bootloader with grub-bootloader targeting
+;;; the disk (e.g. "/dev/sda") and drop the EFI file system.
 ;;;
-;;; CHANGE-ME (CRT): the modeline in (with-crt-monitor) is a
-;;; starting point -- 1024x768 @ 85 Hz, conservative sync ranges.
-;;; It is a Trinitron, so it is multisync with broad ranges and
-;;; no native resolution; the starting point is likely close,
-;;; but check the manual before trusting it on real hardware.
-
-;; Host name and user name are variables, on purpose: change
-;; them here and the whole pipeline follows.  They are never
-;; hardcoded anywhere else in this file.
-(define %host-name "nvidia-crt")
-(define %user-name "ajbeckett")
+;;; CHANGE-ME (CRT): the modeline in the pipeline is a starting
+;;; point -- 1024x768 @ 85 Hz, conservative sync ranges.  It is
+;;; a Trinitron, so it is multisync with broad ranges and no
+;;; native resolution; the starting point is likely close, but
+;;; check the manual before trusting it on real hardware.
 
 (use-modules (gnu)
              (gnu packages)
              (gnu services sddm)
+             (gnu system file-systems)
+             (gnu system mapped-devices)
+             (gnu system uuid)
              (config core)
-             (config identity)
-             (config boot)
              (config users)
              (config packages)
              (config desktop)
              (config security)
-             (config storage)
              (config containers)
              (config builds)
              (config gpu)
              (config nonguix))
 
-(form
- ;; --- identity ------------------------------------------------------
- (set-host-name %host-name)
- (set-timezone "Australia/Adelaide")
- (set-locale "en_AU.utf8")
- (set-keyboard-layout "us")
+;; This machine's LAN, stated here because the firewall and
+;; Fail2Ban rules are facts about its network, not library
+;; defaults.  CHANGE-ME if the LAN is renumbered.
+(define %lan-subnet "192.168.20.0/24")
 
- ;; --- disk / boot ----------------------------------------------------
- (use-efi-bootloader "/boot/efi")
- (set-root-file-system (file-system-label "guix-root"))
- (add-file-system (file-system
-                   (device (file-system-label "EFI"))
-                   (mount-point "/boot/efi")
-                   (type "vfat")))
+;;; --- this machine, literally -------------------------------------
+;;;
+;;; One LUKS2 volume, btrfs inside it.  No swap at all: the
+;;; CPU is too weak for zram compression to be a win, and a
+;;; desktop does not hibernate.  One passphrase, at GRUB; the
+;;; master key is
+;;; passed to the initrd (Manual, "Automatic LUKS Master Key
+;;; Passing"), so there is no second prompt.
 
- ;; --- encryption ------------------------------------------------------
- ;; Root in LUKS (cryptroot).  The label above is the btrfs pool
- ;; inside the LUKS volume; the LUKS partition itself is found
- ;; by UUID -- CHANGE-ME: replace the placeholder with the real
- ;; `cryptsetup luksUUID` output.  Must come after
- ;; (set-root-file-system ...).
- (with-luks-root)
+;; CHANGE-ME: `cryptsetup luksUUID` on the real partition.
+;; The all-zeroes placeholder fails loudly instead of silently
+;; encrypting the wrong disk.
+(define %luks-uuid "00000000-0000-0000-0000-000000000000")
 
- ;; --- btrfs layout ------------------------------------------------------
- ;; Root is btrfs, split into subvolumes: @ -> /, @gnu -> /gnu,
- ;; @home -> /home, @var -> /var, @snapshots -> /.snapshots.
- ;; The subvolumes must exist on the disk before the first
- ;; reconfigure -- see (config storage) for the
- ;; install-time commands.  /gnu is separate so snapshots of @
- ;; never drag the store along.
- (with-btrfs-layout)
+(define %cryptroot
+  (mapped-device
+   (source (uuid %luks-uuid))
+   (targets (list "cryptroot"))
+   (type luks-device-mapping)
+   ;; TRIM through to the SSD; see (config storage).
+   (arguments '(#:allow-discards? #t))))
 
+(define %nvidia-crt
+  (operating-system
+    (inherit %bare-minimum-os)
+    (host-name "nvidia-crt")
+    (timezone "Australia/Adelaide")
+    (locale "en_AU.utf8")
+    (keyboard-layout (keyboard-layout "us"))
+    (bootloader (bootloader-configuration
+                 (bootloader grub-efi-bootloader)
+                 (targets '("/boot/efi"))))
+    (mapped-devices (list %cryptroot))
+    (file-systems
+     (append
+      (list
+       ;; btrfs subvolumes on /dev/mapper/cryptroot: @ -> /,
+       ;; @gnu -> /gnu (the store, separate so snapshots of @
+       ;; never drag it along, and needed-for-boot? so the
+       ;; initrd mounts it), @home -> /home, @var -> /var,
+       ;; @snapshots -> /.snapshots.  The subvolumes must exist
+       ;; before the first reconfigure -- Guix will not create
+       ;; them.  At install time, after unlocking/formatting:
+       ;;   mount /dev/mapper/cryptroot /mnt
+       ;;   btrfs subvolume create /mnt/@
+       ;;   btrfs subvolume create /mnt/@gnu
+       ;;   btrfs subvolume create /mnt/@home
+       ;;   btrfs subvolume create /mnt/@var
+       ;;   btrfs subvolume create /mnt/@snapshots
+       ;;   umount /mnt
+       ;; compress=zstd in options; no-atime in flags, where
+       ;; the Manual (File Systems) puts file-system-
+       ;; independent mount options.  check? off: btrfs check
+       ;; is an offline tool, not a boot-time fsck.
+       (file-system
+         (device "/dev/mapper/cryptroot")
+         (mount-point "/")
+         (type "btrfs")
+         (options "subvol=@,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #t)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies (list %cryptroot)))
+       (file-system
+         (device "/dev/mapper/cryptroot")
+         (mount-point "/gnu")
+         (type "btrfs")
+         (options "subvol=@gnu,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #t)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies (list %cryptroot)))
+       (file-system
+         (device "/dev/mapper/cryptroot")
+         (mount-point "/home")
+         (type "btrfs")
+         (options "subvol=@home,compress=zstd")
+         (flags '(no-atime))
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies (list %cryptroot)))
+       (file-system
+         (device "/dev/mapper/cryptroot")
+         (mount-point "/var")
+         (type "btrfs")
+         (options "subvol=@var,compress=zstd")
+         (flags '(no-atime))
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies (list %cryptroot)))
+       (file-system
+         (device "/dev/mapper/cryptroot")
+         (mount-point "/.snapshots")
+         (type "btrfs")
+         (options "subvol=@snapshots,compress=zstd")
+         (flags '(no-atime))
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies (list %cryptroot)))
+       ;; The EFI system partition stays unencrypted, as it
+       ;; must: GRUB needs to read it before anything is
+       ;; unlocked.
+       (file-system
+         (device (file-system-label "EFI"))
+         (mount-point "/boot/efi")
+         (type "vfat")))
+      %base-file-systems))))
+
+;;; --- the pipeline --------------------------------------------------
+;;;
+;;; %nvidia-crt, transformed by shared policy, in explicit order.
+;;; The desktop profile comes first among service-adding
+;;; transforms: it replaces the service list wholesale.
+
+(form %nvidia-crt
  ;; --- hardware: non-free kernel + firmware ----------------------------
  ;; The NVIDIA driver transform itself is at the END of the
  ;; pipeline, on purpose -- see there.
@@ -99,10 +190,14 @@
  (without-bluetooth)
 
  ;; --- security ---------------------------------------------------------
- ;; Full hardened base, plus hardened SSH (key-only -- the key
- ;; is in (config users), wired in below).
+ ;; Full hardened base, dev tier: as secure as is reasonable
+ ;; without sacrificing usability.  SSH is included, hardened
+ ;; and key-only -- the key is %ajbeckett-ssh-key in
+ ;; (config users).  The firewall opens SSH and, LAN-only, the
+ ;; substitute-publish port.
  (with-hardened-base #:tier 'dev
-                      #:extra-tcp-ports (list %publish-port))
+                     #:lan-subnet %lan-subnet
+                     #:extra-tcp-ports (list %publish-port))
  (with-hardened-ssh
   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
 
@@ -141,15 +236,14 @@
                     "CHANGE-ME-alienware-r15-signing-key.pub-contents"
                     "CHANGE-ME-thinkpad-t450s-signing-key.pub-contents"))
 
- ;; --- users -------------------------------------------------------------
- (add-user (make-user %user-name))
-
- ;; --- containers ---------------------------------------------------------
- ;; Rootless Podman (Distrobox runs on top of it), plus Flatpak
- ;; and Distrobox themselves.  Flatpak still needs its remote,
- ;; once, after first login:
+ ;; --- user + containers --------------------------------------------------
+ ;; The user, identical on every machine ((config users)).
+ ;; Rootless Podman for that user (Distrobox runs on top of
+ ;; it), plus Flatpak and Distrobox packages below.  Flatpak
+ ;; still needs its remote, once, after first login:
  ;;   flatpak remote-add --user --if-not-exists flathub \
  ;;     https://dl.flathub.org/repo/flathub.flatpakrepo
+ (add-user %ajbeckett)
  (with-podman #:user %user-name)
 
  ;; --- globally-installed packages ----------------------------------------
@@ -186,8 +280,16 @@
 
  ;; CRT modeline, merged into SDDM's X configuration by
  ;; Guix's extension mechanism (NVIDIA module included) --
- ;; see with-crt-monitor.
- (with-crt-monitor)
+ ;; see with-crt-monitor.  These values are this tube's
+ ;; particularities, stated here, not library defaults.
+ ;; CHANGE-ME: check the monitor manual (see header).
+ (with-crt-monitor
+  ;; CHANGE-ME: the real RandR output name (`xrandr').
+  #:output "DVI-I-1"
+  #:horiz-sync "30.0 - 95.0"
+  #:vert-refresh "50.0 - 160.0"
+  #:mode-name "1024x768_85.00"
+  #:modeline "94.50 1024 1072 1168 1376 768 769 772 808 +hsync +vsync")
 
  ;; Burn-in protection: DPMS blank/off on idle, console
  ;; blanking, blank screensaver.  Verify DPMS really blanks

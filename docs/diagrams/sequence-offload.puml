@@ -1,0 +1,35 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 5 — Sequence: offload a build, publish, fetch
+
+participant "Local guix-daemon" as LD
+participant "Peer guix-daemon\n(e.g. cyberia)" as PD
+participant "Peer guix-publish\n:8181" as PUB
+participant "Third machine" as TM
+
+LD -> LD : derivation not in store,\nno substitute authorized/found
+LD -> PD : SSH as ajbeckett\n(/root/.ssh/guix-offload,\nhost key pinned in config)
+PD -> PD : build derivation\n(parallel-builds slots)
+PD --> LD : built outputs (archive,\nsigned with peer signing key)
+LD -> LD : verify signature against\nauthorized-keys, install in store
+== later, another machine needs the same output ==
+TM -> PUB : GET substitute (peer URL first)
+PUB --> TM : narinfo + archive (signed)
+TM -> TM : verify against authorized\npeer signing keys
+alt peer has nothing
+  TM -> TM : fall back to official\nsubstitute servers
+end
+note over LD, TM
+  Two separate trust decisions: the SSH offload
+  identity (who may log in to run builds) and the
+  archive signing key (whose substitutes are
+  accepted). Both are declared in the machine
+  configs — CHANGE-ME placeholders until first boot.
+end note
+@enduml

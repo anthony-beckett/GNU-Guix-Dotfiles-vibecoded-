@@ -74,7 +74,7 @@
 (define %publish-port 8181)
 
 (define* (peer-build-machine #:key name host-key
-                             (user "ajbeckett")
+                             user
                              (systems '("x86_64-linux"))
                              (speed 1.0)
                              (parallel-builds 1)
@@ -103,7 +103,7 @@ records (Manual §11.10.1)."
 peer-build-machine gexps) as build machines this daemon may
 offload to.  Implemented by modifying guix-service-type's
 configuration, the way the Manual modifies it for substitute
-URLs (§5.3.3): inherit the existing guix-configuration,
+URLs (§5.3.4): inherit the existing guix-configuration,
 replace one field.  Apply after the desktop profile --
 (use-desktop-services) replaces the service list wholesale,
 and guix-service-type must be the instance that survives.
@@ -112,11 +112,11 @@ Test with `guix offload test' and `guix offload status'
   (lambda (os)
     (operating-system (inherit os)
       (services
-       (modify-services (operating-system-services os)
+       (modify-services (operating-system-user-services os)
          (guix-service-type config =>
            (guix-configuration
             (inherit config)
-            (build-machines machines))))))))
+            (build-machines (if (null? machines) #f machines)))))))))
 
 (define* (with-substitute-publishing #:key
                                      (port %publish-port)
@@ -145,10 +145,11 @@ service fails to start, by design."
 before the official servers, and authorizing SIGNING-KEYS
 (a list of public-key strings, each peer's
 /etc/guix/signing-key.pub contents) to sign them.  This is
-the Manual's §5.3.3 pattern exactly: substitute-urls and
-authorized-keys on guix-configuration, defaults appended,
-not replaced -- peers first because they have the local
-variants, official servers as fallback for everything else.
+the Manual's §5.3.4 pattern: substitute-urls and
+authorized-keys on guix-configuration, extended rather than
+replaced -- peers first because they have the local
+variants, whatever was already configured (official servers
+by default) as fallback for everything else.
 Apply after the desktop profile, like with-build-offloading.
 Note authorize-key? defaults to #t, so /etc/guix/acl is
 managed from this configuration; `guix archive --authorize'
@@ -157,18 +158,23 @@ by hand will be overwritten on reconfigure (Manual
   (lambda (os)
     (operating-system (inherit os)
       (services
-       (modify-services (operating-system-services os)
+       (modify-services (operating-system-user-services os)
          (guix-service-type config =>
            (guix-configuration
             (inherit config)
+            ;; Extend what is already configured, peers
+            ;; first; do not reset to defaults, or an earlier
+            ;; transform's URLs/keys would be discarded.
             (substitute-urls
-             (append urls %default-substitute-urls))
+             (append urls
+                     (guix-configuration-substitute-urls config)))
             (authorized-keys
              (append (map (lambda (key)
                             (plain-file "peer-signing-key.pub"
                                         key))
                           signing-keys)
-                     %default-authorized-guix-keys)))))))))
+                     (guix-configuration-authorized-keys
+                      config))))))))))
 
 (define* (with-build-mesh #:key (machines '()) (urls '())
                           (signing-keys '())

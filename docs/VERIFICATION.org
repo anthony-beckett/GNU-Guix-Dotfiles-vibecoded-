@@ -1,0 +1,842 @@
+#+TITLE: Verification ledger
+#+DATE: 2026-12-20
+#+OPTIONS: toc:2 num:nil
+
+* What this is
+
+Guix record fields, service types, procedures, keyword
+arguments, package names and module imports used in this repo,
+checked against a primary source on 2026-12-20 where a row
+below records a source.  This ledger is not complete: names
+not checked in this pass are listed as UNVERIFIED in the
+"Ledger additions" section below, and systems-level APIs not
+otherwise ledgered are marked UNVERIFIED there too.  Sources
+checked on 2026-12-20: the Guix devel
+manual (edition c486ea4, 14 Dec 2026, the PDF Anthony
+provided), the Guix Cookbook, Guix/nonguix source or upstream
+READMEs where the manual is silent.  One row per claim: claim,
+source, date, verdict.  Where manual and source disagree, the
+ledger says so and the code follows the source.
+
+This is static verification.  Nothing here has been evaluated,
+built or run on Guix -- there is no Guix on the machine this
+was written on.  Guile 3.0.9's plain reader reads 19 of the
+20 =.scm= files; =config/builds.scm= fails plain read at
+line 92 on =#~= gexp syntax, which requires Guix's reader.
+That is syntax/balance only and proves nothing about
+evaluation.  Log:
+=~/workspace/proactivity/guix-rework-report-2026-12-20/guile-read-check.log=.
+The verdict that counts is Anthony's pull +
+=make check= + =guix system build= on Guix.  The unverifiable
+remainder is listed at the end of each section and in the
+manual's appendix.
+
+Tests: =tests/transforms-test.scm= contains 39 assertions
+(36 =test-assert= + 3 =test-equal=).  Seven channel-dependent
+transforms are untested: =with-rocm=, =with-cuda=,
+=use-nonguix-kernel=, =use-iwlwifi-firmware-only=,
+=with-nvidia=, =with-steam=, =with-xlibre=.  The plan's
+"each transform asserted" is therefore not met for those
+seven.
+
+* Defects found by the audit and fixed 2026-12-20
+
+Fourteen defects are enumerated below -- the ones that
+stopped the code working, and the security-relevant ones.
+An earlier version of this section claimed 46 defects; that
+count is not supported by any consolidated, cited list in
+this file and is withdrawn.  The =D<n>= tags in ledger rows
+below come from separate per-section audit passes, their
+numbering collides between sections, and they are not a
+consolidated cited defect list.  Enumerated entries without
+a recorded source are marked "citation not recorded"; no
+citation has been invented for them.
+
+1. *Critical:* =operating-system-services= is not the =services=
+   field accessor -- it appends essential services.  Every
+   service transform stored that back, duplicating essential
+   services.  Fixed to =operating-system-user-services=
+   everywhere (services, builds, xlibre).  Source:
+   =gnu/system.scm=; Manual =services= vs =essential-services=.
+2. *Critical:* same trap in =add-home-service=
+   (=home-environment-services= -> =-user-services=).
+   Citation not recorded.
+3. *Critical:* =operating-system-kernel-arguments= takes
+   =(os root-device)=, not =(os)=; the field accessor is
+   =operating-system-user-kernel-arguments=.  Fixed in
+   security and desktop.  Citation not recorded.
+4. *High, security inverted:* Bluetooth discoverable/pairable
+   timeout 0 means "forever" in BlueZ, not "never".  Now 60.
+   Citation not recorded in this list (see bluetooth ledger
+   rows for the recorded source).
+5. *Major:* ThinkPad Intel Wi-Fi/Bluetooth cannot work on
+   linux-libre (deblobbed firmware loading).  The ThinkPad now
+   uses the nonguix kernel + linux-firmware, like the others.
+   Citation not recorded.
+6. Alienware Steam is now the per-driver variant
+   =steam-nvidia@580=, per upstream nonguix guidance.
+7. LibreSSL rewrite now matches OpenSSL by name
+   (=package-input-rewriting/spec=, the Manual's own example),
+   not by identity, which could silently no-op.
+8. =with-peer-substitutes= extends existing substitute
+   configuration instead of resetting it to defaults;
+   empty =build-machines= is now =#f= (leaves
+   =/etc/guix/machines.scm= untouched) instead of an empty list.
+   Citation not recorded.
+9. Dotfiles exclusion =\.git= would have excluded =.gitconfig=;
+   restored Guix's default =/\.git/.*=.  Citation not recorded.
+10. Desktop profiles remove both GDM and SDDM before adding
+    SDDM (=%desktop-services= ships SDDM on some architectures).
+    Citation not recorded.
+11. CRT Monitor section is named after the RandR output and
+    the duplicate Screen section is gone; modeline values are
+    explicit arguments from the machine file.
+    Citation not recorded.
+12. =arduino-cli= is in Guix proper now; added, docstring fixed.
+    Citation not recorded in this list (see packages ledger).
+13. SSH hardening pins =challenge-response-authentication?=
+    and =public-key-authentication?= explicitly.
+    Citation recorded 2026-12-21; see Ledger additions below.
+14. Citation fixes: substitute pattern is Manual section
+    5.3.4 (not 5.3.3); =--amd-gpu= is 9.1.2 (not 9.1).
+
+Architecture changes made at the same time (Anthony,
+2026-12-20): machine particularities moved into the
+instantiation files (=cyberia.scm=, =alienware-15r1.scm=;
+=identity.scm=/=boot.scm= and the generic storage transforms
+deleted); LAN subnet, Podman user, peer user, dotfiles path
+and CRT values are explicit arguments; the user stays shared
+in =(config users)=.
+
+* LUKS2 and single-password findings
+
+- Guix's initrd opens LUKS2: the Manual's "Automatic LUKS
+  Master Key Passing" (Bootloader Configuration) documents a
+  =luks2_mount= line and =cryptsetup open
+  --volume-key-file= in the initrd, no configuration required.
+- GRUB must unlock the volume holding =/gnu/store=, and
+  GRUB's luks2 module supports only PBKDF2, not Argon2
+  (Guix issue 55723).  Format:
+  =cryptsetup luksFormat --type luks2 --pbkdf pbkdf2=.
+  An Argon2id-default volume will not boot.
+- One prompt: GRUB cryptomounts, passes the master key to
+  the initrd.  Two LUKS partitions would prompt twice
+  (master-key passing covers only the store device;
+  =#:key-file= needs the key available before root mounts).
+  Single password for root+swap is therefore one LUKS volume
+  with LVM inside it (=single-password-luks-lvm= in
+  =(config storage)=; =lvm-device-mapping=, Manual Mapped
+  Devices).
+
+* Ledger additions: UNVERIFIED / cross-references (2026-12-20)
+
+Rows added in the 2026-12-20 correction pass for names used
+in the repo with no ledger row.  UNVERIFIED means: not
+checked against the manual in this pass.  No citation is
+claimed for an UNVERIFIED row.  Where the existing ledger
+already cites the exact name, the row cross-references it
+instead.
+
+| Claim | Where used | Source | Verdict |
+| mapped-device fields source/targets/type/arguments | config/storage.scm; config/systems/cyberia.scm, nvidia-crt.scm | cross-reference: "Verified correct" prose below, Manual section 11.5 pp.280-282 | cross-reference, not re-checked in this pass |
+| luks-device-mapping | config/storage.scm; cyberia.scm, nvidia-crt.scm | cross-reference: prose below, Manual section 11.5 p.281 | cross-reference, not re-checked in this pass |
+| luks-device-mapping #:allow-discards? argument | config/storage.scm (arguments '(#:allow-discards? #t)); cyberia.scm:70, nvidia-crt.scm:75 | checked 2026-12-21: Manual section 11.5, p.282, incl. exact example | VERIFIED (manual) |
+| lvm-device-mapping | config/storage.scm | cross-reference: LUKS2 section above (Manual, Mapped Devices; no page recorded) and prose below | cross-reference, page not recorded; not re-checked in this pass |
+| (gnu system uuid), uuid procedure | config/storage.scm; cyberia.scm, nvidia-crt.scm imports | checked 2026-12-21: Manual section 11.4, pp.278-279 (module p.278, "uuid str [type]" p.279) | VERIFIED (manual) |
+| (gnu system mapped-devices) module import | config/storage.scm; cyberia.scm, nvidia-crt.scm | checked 2026-12-21: Manual module overview, p.895 | VERIFIED (manual) |
+| (gnu services linux) module import | config/systems/cyberia.scm | checked 2026-12-21: Manual section 11.10.38, p.701 documents zram service but never prints module name; Guix source history (gnu/services/linux.scm, commit 587e0d9, 2020) | VERIFIED with residual (source-historical, not manual-verified for current edition) |
+| zram-device-service-type | config/systems/cyberia.scm:190 | checked 2026-12-21: Manual section 11.10.38, p.701 | VERIFIED (manual) |
+| zram-device-configuration fields size, compression-algorithm | config/systems/cyberia.scm:191-194, (size "16G") (compression-algorithm 'zstd) | checked 2026-12-21: Manual pp.701-702 (size string with suffix; 'zstd listed) | VERIFIED (manual) |
+| openssh-configuration field challenge-response-authentication? #f | config/security.scm:322 | checked 2026-12-21: Manual section 11.10.6, p.365 (default #f, pinned explicitly) | VERIFIED (manual) |
+| openssh-configuration field public-key-authentication? #t | config/security.scm:323 | checked 2026-12-21: Manual p.365 (default #t, pinned explicitly) | VERIFIED (manual) |
+| package-input-rewriting/spec | config/security.scm:115 | checked 2026-12-21: Manual section 8.3, p.127 (spec/procedure pairs, "openssl" example) | VERIFIED (manual) |
+| steam-nvidia@580 package name, via (with-steam #:package-name "steam-nvidia@580") | config/systems/alienware-15r1.scm:269 | checked 2026-12-21: nonguix table lists variable steam-nvidia-580, specification steam-nvidia@580 (name@version, Manual p.263); fixed from "steam-nvidia-580" which would fail evaluation | VERIFIED (format/upstream table; resolution on Guix unproven) |
+
+* Ledger: desktop + containers
+
+** 2. Ledger -- every symbol, 2026-12-20
+| Claim | Source | 2026-12-20 | Verdict |
+|-------+--------+------------+---------|
+| (config desktop) module, exports desktop.scm:14-37 | repo-local | checked | OK |
+| #:use-module (gnu) desktop:15/containers:40 -- service, operating-system in examples | Manual §11.2 p.258-259,266; §11.10.10 p.403-404 | checked | OK |
+| #:use-module (gnu system) desktop:16/containers:41 -- operating-system, accessors | Manual §11.2 p.269; §11.3 p.269-274 | checked | OK (but D2) |
+| #:use-module (gnu services desktop) desktop:17 -- %desktop, plasma, mate, bluetooth | Manual §11.10.10 p.400-402,413 | checked | OK |
+| #:use-module (gnu services sddm) desktop:18 -- sddm-service-type/configuration | Manual §11.2 p.265 (use-service-modules desktop sddm xorg); §11.10.8 p.381 | checked | OK |
+| #:use-module (gnu services ssh) desktop:19 -- openssh | Manual §11.10.6 p.364 "(gnu services ssh) provides..." | checked | OK |
+| #:use-module (gnu services networking) desktop:20/containers:44 -- dhcpcd, iptables | Manual §11.10.4 p.327; §11.10.6 p.344-346 | checked | OK |
+| #:use-module (gnu services xorg) desktop:21 -- gdm, set-xorg, xorg-configuration | Manual §11.10.8 p.378,385-386 | checked | OK |
+| #:use-module (gnu packages) desktop:22 -- specification->package | Manual §11.2 p.263 | checked | OK |
+| #:use-module (gnu packages display-managers) desktop:23 -- sddm package | gnu/packages/display-managers.scm define-public sddm (web mirror, D9) | checked | OK |
+| #:use-module (config core) compose-transforms; (config services) add/remove-service | repo core.scm/services.scm | checked | OK form; D1 semantics |
+| operating-system + inherit + services field desktop:48-49,280 | Manual §11.3 p.272; inherit §11.2 p.264 | checked | OK |
+| %desktop-services desktop:49 | Manual §11.10.10 p.400 | checked | OK (D6 arch caveat) |
+| service procedure, 1-arg default value desktop:55,60,104; containers:57 | Manual §11.19.3 p.767-768; §11.19.2 p.765-767 | checked | OK if type has default-value (see below) |
+| plasma-desktop-service-type, no config desktop:55 | Manual §11.10.10 p.401-402; plasma.tmpl (service plasma-desktop-service-type) | checked | OK |
+| plasma-desktop-configuration / plasma field (not used) | Manual §11.10.10 p.401-402 | checked | OK unused |
+| mate-desktop-service-type, no config desktop:60 | Manual §11.10.10 p.402; §11.2 p.266 example | checked | OK |
+| mate-desktop-configuration / mate field (not used) | Manual §11.10.10 p.402 | checked | OK unused |
+| sddm-service-type desktop:85,204,278 | Manual §11.10.8 p.381 | checked | OK |
+| sddm-configuration record desktop:86 | Manual §11.10.8 p.381-382 | checked | OK |
+| sddm-configuration field sddm, value package sddm desktop:87 | Manual §11.10.8 p.381 default sddm-qt5 | checked | OK, explicit Qt6 needed |
+| sddm-configuration field theme "maldives"/"breeze" desktop:62,88,215 | Manual §11.10.8 p.381 default maldives, own themes elarun/maldives/maya; plasma.tmpl breeze | checked | OK in profiles; D9 caveats |
+| sddm-configuration field display-server "x11"/"wayland" desktop:62,89,214 | Manual §11.10.8 p.381 valid values exactly these | checked | OK |
+| sddm-configuration field xorg-configuration (docstring desktop:73-74; not set) | Manual §11.10.8 p.382 | checked | OK name; accessor sddm-configuration-xorg unexported -- unverifiable here, §3 |
+| openssh-service-type + openssh-configuration desktop:95-96 | Manual §11.10.6 p.364-365 | checked | OK |
+| openssh-configuration field port-number, integer 22 desktop:91,97 | Manual §11.10.6 p.365 default 22 | checked | OK |
+| dhcpcd-service-type, no config desktop:104 | Manual §11.10.4 p.331; Cookbook example (service dhcpcd-service-type); Manual §11.10.40 p.709 | checked | OK form; D8 with NM |
+| dhcpcd-configuration (not used) | Manual §11.10.4 p.331-332 | checked | OK unused |
+| gdm-service-type removal desktop:212,225 | Manual §11.10.8 p.378; §11.2 p.266-268 removal pattern | checked | OK x86_64; D6 |
+| bluetooth-service-type desktop:113,136,138 | Manual §11.10.10 p.413 | checked | OK |
+| bluetooth-configuration record desktop:139 | Manual §11.10.10 p.413-419 | checked | OK |
+| bluetooth field auto-enable? #f desktop:140 | Manual §11.10.10 p.419 default #f | checked | OK (default restated) |
+| bluetooth field discoverable-timeout 60 desktop:146 (was 0) | Manual §11.10.10 p.413 default 180; BlueZ Adapter(5) 0=forever | checked | OK, fixed 2026-12-20 (was DEFECT D3 at 0) |
+| bluetooth field always-pairable? #f desktop:142 | Manual §11.10.10 p.414 default #f | checked | OK (default restated) |
+| bluetooth field pairable-timeout 60 desktop:148 (was 0) | Manual §11.10.10 p.414 default 0; BlueZ Adapter(5) 0=forever | checked | OK, fixed 2026-12-20 (was DEFECT D3 at 0) |
+| bluetooth field privacy 'network/on desktop:144 | Manual §11.10.10 p.415 enumerated symbol | checked | OK |
+| "lp" group for BlueZ D-Bus desktop:132-134 | not in devel manual text; old manual text in commit 878578c (mail-archive msg150401) | checked | PLAUSIBLE, §3 |
+| set-xorg-configuration config sddm-service-type desktop:182,204,263,278 | Manual §11.10.8 p.386 signature | checked | OK form; D4 merge |
+| xorg-configuration record desktop:183,264 | Manual §11.10.8 p.385-386 | checked | OK |
+| xorg field modules '() desktop:184,265 | Manual §11.10.8 p.385 default %default-xorg-modules, list of packages | checked | TYPE OK; D4 effect |
+| xorg field fonts '() desktop:185,266 | Manual §11.10.8 p.386 default %default-xorg-fonts | checked | TYPE OK; D4 effect |
+| xorg field extra-config list-of-strings desktop:186-203,267-277 | Manual §11.10.8 p.386 strings/objects verbatim | checked | OK type; D5 content |
+| xorg fields drivers/resolutions/keyboard-layout/server/server-arguments (not set) | Manual §11.10.8 p.386 defaults | checked | OK unused; defaults enter extension record, D4 |
+| %default-xorg-modules / %default-xorg-fonts (docstring desktop:172) | Manual §11.10.8 p.385-386 | checked | OK exist |
+| Modeline/HorizSync/VertRefresh/PreferredMode strings desktop:189-192 | xorg.conf syntax, §3/D5; values CHANGE-ME in repo | checked | SYNTAX OK; binding D5 |
+| ServerFlags BlankTime/StandbyTime/SuspendTime/OffTime minutes desktop:268-277 | ArchWiki DPMS (web) | checked | OK |
+| kernel-arguments field desktop:281 | Manual §11.3 p.270 | checked | OK field |
+| operating-system-user-kernel-arguments desktop:299 (was operating-system-kernel-arguments 1-arg) | gnu/system.scm field accessor is operating-system-user-kernel-arguments; procedure is (os root-device #:key version) | checked | OK, fixed 2026-12-20 (was DEFECT D2) |
+| packages field + operating-system-packages desktop:286-288 | Manual §11.3 p.271-272; gnu/system.scm exports | checked | OK |
+| specification->package "xscreensaver" desktop:287 | Manual §11.2 p.263; package gnu/packages/xdisorg.scm 6.12 | checked | OK; D10 unused |
+| consoleblank= kernel arg desktop:282-284 | kernel param, seconds = 60*minutes | checked | OK |
+| string-append/number->string/list/cons/lambda/define* #:key | Guile core, not Guix | checked | OK |
+| (config containers) module/export containers:39-47 | repo-local | checked | OK |
+| #:use-module (gnu system accounts) containers:42 -- subid-range | Manual §11.10.40 p.709,717,719 | checked | OK |
+| #:use-module (gnu services containers) containers:43 | Manual §11.10.40 p.708-709 | checked | OK |
+| iptables-service-type, no config containers:57 | Manual §11.10.6 p.345-346; §11.10.40 p.709 example | checked | OK form; D7 default rules |
+| iptables-configuration/ipv4-rules/ipv6-rules (not used) | Manual §11.10.6 p.346 defaults %iptables-accept-all-rules | checked | OK unused; D7 |
+| rootless-podman-service-type containers:59 | Manual §11.10.40 p.708-709 | checked | OK |
+| rootless-podman-configuration containers:60 | Manual §11.10.40 p.710 | checked | OK |
+| rootless-podman field subuids list-of-subid-ranges containers:61 | Manual §11.10.40 p.710 | checked | OK |
+| rootless-podman field subgids list-of-subid-ranges containers:62 | Manual §11.10.40 p.710 | checked | OK |
+| rootless-podman fields podman/group-name/containers-*/pam-limits (not used) | Manual §11.10.40 p.710; group-name default "cgroup" | checked | OK unused; cgroup group required |
+| subid-range record, field name string containers:61-62 | Manual §11.10.40 p.719 (start/count optional) | checked | OK |
+| with-podman #:user "ajbeckett" default containers:49 | repo-local; formed configs pass %user-name | checked | OK; must match make-user + cgroup group (users.scm:32-33) |
+| Flatpak/Distrobox as packages, flathub remote containers:9-16 | not Guix services; package names in systems/*.scm via specification->package | checked | OK claim; not in this file's code |
+| add-service/remove-service/compose-transforms (both files) | repo services.scm/core.scm | checked | DEFECT D1 via services.scm |
+| operating-system-services (dependency) | Manual §11.3 p.272; gnu/system.scm append user+essential | checked | DEFECT D1 |
+| service-kind (dependency remove-service) | Manual §11.19.3 p.768; §11.2 p.268 | checked | OK |
+** 3. Unverifiable + why
+- Raw Guix source at codeberg.org/guix/guix (gnu/services/sddm.scm,
+  desktop.scm, xorg.scm, containers.scm, networking.scm exports and
+  default-values): HTTP 429 on first fetch, not retried per
+  rate-limit rules. Hence: exact export lists (e.g. whether
+  sddm-configuration-xorg exists and is unexported, desktop.scm:
+  176-180), whether plasma/mate/dhcpcd/bluetooth service types
+  all carry default-value (manual examples imply yes for
+  plasma/mate/dhcpcd/bluetooth; §11.19.3 p.767 says omitting the
+  value errors if no default), %desktop-services exact contents
+  (bluetooth absence, NetworkManager/dbus/elogind presence beyond
+  Manual p.400 summary), handle-xorg-configuration merge code and
+  PR #5276 merge status in Anthony's pinned revision (D4),
+  rootless-podman extension targets (subids-service-type presence
+  in %base/%desktop; Manual p.709 example implies it works on
+  %base-services), iptables/nftables Shepherd provisions.
+  Verify on Guix: =guix repl=, inspect (operating-system-user-services os),
+  fold-services result, and the sddm xorg modules; =guix system
+  build= each formed config in a VM.
+- Runtime/hardware: SDDM Wayland greeter + Qt6 breeze, maldives
+  under Qt6 (D9), Plasma session default, CRT modeline/sync
+  ranges and DPMS honoured by tube+GPU (repo CHANGE-ME), MATE
+  power-manager overriding BlankTime, Podman networking under
+  nftables (D7), Bluetooth pairing with privacy 'network/on.
+  None decidable from manual/source text; VM + hardware checks.
+- Cookbook currency: §3.13 p.55 bluetooth-service/dbus-service
+  forms are deprecated/stale vs Manual §11.10.10; Cookbook was
+  used only as corroboration for dhcpcd/iptables forms.
+- nonguix/xlibre interactions (NVIDIA extension, XLibre module
+  ABI) are outside the two audited files and outside Guix manual;
+  only their set-xorg-configuration composition (D4/D5) was assessed.
+
+* Ledger: security
+
+** Ledger — every symbol
+Verdicts: OK = verified against cited source; D<n> = defect above; U = unverifiable here (see list).
+| Symbol(s) | Line(s) | Source | Verdict |
+| =(gnu)= import | 29 | — | D11 unused |
+| =(gnu system)=, =operating-system=, =inherit=, fields =packages/privileged-programs/kernel-arguments=, accessors =operating-system-packages/-privileged-programs/-kernel-arguments= | 30, 118-207 | Manual 11.3, p.269-272 (fields + defaults) | OK (D9 for kernel-args order) |
+| =(gnu system privilege)=, =privileged-program=, fields =program/setuid?=, =privileged-program-program= | 35, 164-168, 183 | Manual 11.11, p.732-733 (record + fields, =setuid?= default =#f=); exports verified in source: https://mirrors.hust.edu.cn/git/guix.git/blame/gnu/system/privilege.scm (exports =privileged-program=, =privileged-program-program=, etc.) | OK; import is necessary as commented |
+| =(gnu packages)=, =specification->package= | 36, 121-167 | Manual 11.2, p.263: procedure of =(gnu packages)=, best package for name | OK |
+| =(gnu packages admin)=, =sudo= | 37, 184-185 | Manual silent on module; web: =sudo= and =opendoas= are =define-public= in =gnu/packages/admin.scm= (https://git.koszko.org/guix/plain/gnu/packages/admin.scm) | OK |
+| =(gnu packages tls)=, =openssl=, =libressl= | 38, 104, 126 | Manual 8.3 p.127 example uses exactly these; 11.3 p.273 example imports =(gnu packages tls)= for =openssl= | OK (D3) |
+| =(gnu services)=, =service=, =simple-service=, =etc-service-type= | 39, 155, 221-330 | Manual 11.19.3, p.767-770: =simple-service name target value=; =etc-service-type= takes name/file tuples | OK |
+| =(gnu services base)= import | 40 | Manual 11.10.1, p.294 | D11 unused |
+| =(gnu services sysctl)=, =sysctl-service-type=, =sysctl-configuration=, field =settings=, =%default-sysctl-settings= | 41, 219-226 | Manual 11.10.40, p.703-704: settings is an alist of string pairs, default =%default-sysctl-settings=; sysctl already in =%base-services=/%desktop-services=, modify/remove needed. Contents of defaults (protected hardlinks/symlinks =1=) from source: https://mirrors.hust.edu.cn/git/guix.git/tree/gnu/services/sysctl.scm?id=898489f48e436e45e86e1ba0fcdb6df5cd5a051a ; Cookbook 3, p.51 shows same append-defaults pattern | OK |
+| =%hardened-sysctl-settings=, =%gaming-sysctl-settings= (13 alist entries, string values) | 71-94 | Shape matches Manual p.703-704; individual kernel keys/values not in Guix manual | OK shape; U values |
+| =(gnu services networking)=, =nftables-service-type=, =nftables-configuration=, field =ruleset= | 42, 252-254 | Manual 11.10.6, p.344-346: =ruleset= is file-like, default rejects inbound except SSH/loopback; Cookbook 5.3.3, p.70-71 same usage | OK (D4, D6) |
+| =(gnu services ssh)=, =openssh-service-type=, =openssh-configuration= | 43, 302-303 | Manual 11.10.4, p.364: "(gnu services ssh) provides" it; value must be =openssh-configuration= | OK |
+| =port-number= | 304 | p.365, default 22 | OK (D4) |
+| =authorized-keys= | 305 | p.366: list of user name + file-like key objects, default ='()= | OK; U key object type at call sites |
+| =password-authentication? #f= | 306 | p.365, default =#t= | OK |
+| =permit-root-login #f= | 307 | p.365: default =#f=, "#f, root logins are disallowed"; also =#t= / ='prohibit-password= | OK — #f is correct |
+| =allow-empty-passwords? #f= | 308 | p.365, default =#f= | OK |
+| =x11-forwarding? #f= | 309 | p.365, default =#f= | OK |
+| =allow-agent-forwarding? #f= | 310 | p.365, default =#t= | OK — field exists |
+| =allow-tcp-forwarding? #f= | 311 | p.365, default =#t= | OK |
+| =(gnu services security)=, =fail2ban-service-type=, =fail2ban-configuration=, field =extra-jails= | 44, 329-331 | Manual 11.10.40, p.722-723: provided by =(gnu services security)=; =extra-jails= list of jail configurations | OK |
+| =fail2ban-jail-configuration= fields =name= (string, required), =enabled?= (boolean), =max-retry= (maybe-integer), =find-time= (maybe-string, e.g. "10m"), =ban-time= (maybe-string), =ignore-ip= (list of strings/CIDR) | 332-339 | Manual p.724-725, exact types/examples | OK — string times are correct (D2 for unset fields) |
+| =(guix gexp)=, =plain-file=, =file-append= | 45, 157, 165-185, 255 | Manual 8.12, p.184 (=plain-file name content=), p.186 (=file-append obj suffix...=) | OK |
+| =(guix packages)=, =package-input-rewriting=, =package-name= | 46, 104, 131 | Manual 8.3, p.127 (in =(guix packages)=); =package-name= p.111 | OK (D3) |
+| =(srfi srfi-1)=, =remove= | 47, 92-186 | SRFI-1; also used by =config/services.scm= | OK |
+| =(config core)= =compose-transforms=; =(config services)= =add-service=, =remove-service= | 48-49, 153-362 | Repo-local; read and match usage (os -> os transforms; remove by =service-kind=) | OK |
+| Exports =%hardened-/%gaming-sysctl-settings=, =libressl-instead-of-openssl=, =with-opendoas=, =without-sudo=, =with-hardened-kernel-arguments=, =with-hardened-sysctl=, =with-firewall=, =with-hardened-ssh=, =with-fail2ban=, =with-libressl-tools=, =with-hardened-base= | 50-61 | All defined in file; call sites in systems use =with-hardened-base/-ssh= | OK (D10) |
+| =specification->package= names "git", "curl", "wget", "opendoas" | 121-167 | "git" in Manual 11.2 p.263 example; "opendoas" package name from source commit (define-public opendoas, name "opendoas"): https://gitlab.digitalcourage.de/htgoebel/guix/-/commit/248af68449e33c621afbff9d05bcb77d1097c1d6 ; curl/wget not individually confirmed in manual extract | OK git/opendoas; U curl/wget (low risk) |
+| Profile tuple handling =(pair? entry)= / =(car entry)= | 130-134 | Manual 11.3, p.271: packages elements are package or package/output tuple | OK; note it also drops a stock (git "send-email") tuple |
+| =/bin/doas=, =/bin/sudo=, =/bin/sudoedit= paths | 167, 184-185 | Manual silent; web corroboration for all three (forum/IRC above) | U, corroborated |
+| nftables ruleset text (chains, ct state, icmp/icmpv6, limit rate log) | 257-284 | Manual/Cookbook show ruleset is opaque file-like (p.346; Cookbook p.70); nft syntax not checked by Guix docs | U syntax; D4 |
+| Kernel argument strings | 201-206 | Manual 11.3 p.270 only says list of strings | U semantics/cost |
+| Scheme core: =define-module/define/define*/lambda/let-free forms, =list/cons/cons*/append/map/apply/member/car/pair?/string=?/string-append/number->string/if/or/eq?=, quasiquote in line 104 | passim | Guile/SRFI-1 | OK |
+** Unverifiable list (needs a Guix machine or fuller source)
+1. Whether the custom =/etc/doas.conf= (symlink into store via =etc-service-type=) satisfies doas ownership/permission checks, and whether =/run/privileged/bin/doas= precedes the profile's non-setuid doas in PATH. (Moot if defect 1 fix adopted.)
+2. Fail2Ban effective =jail.conf= defaults in the Guix package: =logpath= for sshd, =banaction=, backend; whether the jail starts and bans under the nftables ruleset (defect 2).
+3. Whether git/curl/wget graphs contain the exact =openssl= object, a variant, or GnuTLS; whether rewritten builds succeed against LibreSSL (defect 3).
+4. Exact construction of sudo/sudoedit entries in =%default-privileged-programs= in current Guix source (defect 8); exact contents of =%base-services=/%desktop-services= beyond manual statements (no nftables/fail2ban/openssh/opendoas found in manual, not proven from source).
+5. nftables ruleset syntax/semantics (incl. =limit rate 5/minute log=, DHCP/NAT/container interaction with forward-drop + =ip_forward=0=), and each sysctl key/value validity and effect on the target kernels (e.g. =kernel.io_uring_disabled=, =kernel.perf_event_paranoid=3=, strict =rp_filter=).
+6. Kernel argument semantics/cost (=vsyscall=none= compatibility, =init_on_alloc/free= cost) on the four machines.
+7. Package names "curl"/"wget" via =specification->package= (near-certain, not confirmed in sources consulted), and that =authorized-keys= call sites pass file-like objects.
+8. Duplicate singleton service instance error behaviour in current Guix (defect 6 severity).
+
+* Ledger: builds, gpu, packages, services, core, home, channels
+
+** Ledger
+
+Verdicts: OK = verified against cited source. DEFECT = see D-number.
+NOTE = correct but with a caveat worth recording. UNVER = see
+Unverifiable section.
+
+*** config/builds.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu) | import | NOTE, possibly redundant given narrower imports | manual examples passim |
+| (gnu system) | import | OK, operating-system record | §11.3 pp. 269-273 |
+| (gnu services) | import | OK, service, modify-services | §11.19.3 pp. 767-769 |
+| (gnu services base) | import | OK, guix/publish service types | §11.10.1 pp. 294-312 |
+| (guix gexp) | import | OK, #~ #$ plain-file | §8.12 pp. 183-184 |
+| (srfi srfi-1) | import | NOTE, no SRFI-1 procedure obviously used; append/map are core | cookbook §1.1 |
+| (config core) | import | OK, compose-transforms local | core.scm |
+| (config services) | import | OK, add-service local; DEFECT via D1 | services.scm |
+| %publish-port = 8181 | export | OK, arbitrary unprivileged port | local definition |
+| publish default port 80 claim | comment | OK for service; CLI default is 8080 | §11.10.1 p. 311; §9.11 p. 242 |
+| peer-build-machine | export | OK, returns gexp | §2.2.2 pp. 10-13 |
+| build-machine name | field | OK | §2.2.2 pp. 11-12 |
+| build-machine systems | field | OK, list of strings; '#$systems quoting idiom correct | §2.2.2 p. 11 |
+| build-machine host-key | field | OK, OpenSSH public host key | §2.2.2 p. 12 |
+| build-machine user | field | OK, SSH account, key must lack passphrase | §2.2.2 p. 11 |
+| build-machine speed | field | OK, default 1.0 relative | §2.2.2 p. 12 |
+| build-machine parallel-builds | field | OK, default 1 | §2.2.2 p. 12 |
+| build-machine private-key | field | OK, default ~root/.ssh/id_rsa, override valid | §2.2.2 p. 12 |
+| build-machine port/compression/daemon-socket/overload-threshold/features | fields not exposed | NOTE, partial wrapper; defaults 22 / - / - / 0.8 / () | §2.2.2 pp. 11-12 |
+| with-build-offloading | export | DEFECT D1, D5, D11 | lines 101-119 |
+| guix-service-type | service type | OK, value is guix-configuration | §11.10.1 p. 303 |
+| guix-configuration build-machines | field | OK type: #f or list of gexps; DEFECT D5 on empty list | §11.10.1 p. 306 |
+| guix-configuration inherit | record syntax | OK | §11.19.3 pp. 768-769 |
+| modify-services form | syntax | OK form, applied to wrong list (D1) | §11.19.3 pp. 768-769 |
+| operating-system-services | procedure | DEFECT D1, not the field accessor | gnu/system.scm; §11.3 pp. 272-273 |
+| with-substitute-publishing | export | OK fields; DEFECT D7, D15 | lines 121-141 |
+| guix-publish-service-type | service type | OK, needs signing key in /etc/guix | §11.10.1 p. 310 |
+| guix-publish-configuration port | field | OK, default 80 | §11.10.1 p. 311 |
+| guix-publish-configuration host | field | OK, default localhost, 0.0.0.0 = all interfaces | §11.10.1 p. 311 |
+| guix-publish-configuration cache | field | OK, default #f, example dir matches repo default | §11.10.1 p. 311; §9.11 p. 244 |
+| guix-publish-configuration compression | field | OK, list of (method level); zstd/gzip level 3 valid | §11.10.1 p. 312; §9.11 p. 243 |
+| publish fields not exposed (guix, advertise?, nar-path, workers, cache-bypass-threshold, ttl, negative-ttl) | fields | NOTE, defaults stand | §11.10.1 pp. 311-312 |
+| service | procedure | OK | §11.19.3 pp. 767-768 |
+| with-peer-substitutes | export | DEFECT D1, D4, D11 | lines 143-171 |
+| guix-configuration substitute-urls | field | OK, default %default-substitute-urls | §11.10.1 p. 305 |
+| guix-configuration authorized-keys | field | OK, default %default-authorized-guix-keys | §11.10.1 p. 305 |
+| %default-substitute-urls | variable | OK, bordeaux + ci official servers | §5.3.1 p. 50; p. 305 |
+| %default-authorized-guix-keys | variable | OK | §11.10.1 p. 305 |
+| plain-file for signing keys | procedure | OK, file-like object; same-name distinct-content paths UNVER | §8.12 pp. 183-184 |
+| generate-substitute-key? claim | comment | OK, default #t | §11.10.1 p. 305 |
+| authorize-key? claim | comment | OK, default #t, acl managed declaratively | §11.10.1 p. 304 |
+| discover? / channels fields | not used | NOTE, channels absence is D9 | §11.10.1 pp. 305-306 |
+| with-build-mesh | export | OK composition; inherits D1, D4, D5, D7 | lines 173-188 |
+| offload SSH / machines.scm header claims | comment | OK | §2.2.2 pp. 10-13 |
+| peers-first fallback claim | comment | OK if ordered so; subject to D4 | §5.3.4 p. 52 |
+| mutual signing-key authorization | comment | OK, each machine must authorize peers | §2.2.2 p. 13 |
+
+*** config/gpu.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu), (gnu system) | imports | NOTE, possibly redundant | - |
+| (gnu packages) | import | OK, specification->package | §11.2 p. 263 |
+| (config packages) | import | OK, add-packages local | packages.scm |
+| with-rocm | export | OK packages; DEFECT D12, D17 | lines 58-77 |
+| rocminfo | package | OK, Guix proper | §9.1.2 p. 198 |
+| rocm-toolchain | package | OK, 7.1.1 listing | web package listings |
+| miopen | package | OK, 7.1.1 | web package listings |
+| rocblas | package | OK, 7.1.1 | web package listings |
+| rocfft | package | OK, 7.1.1 | web package listings |
+| rocrand | package | OK, 7.1.1 | web package listings |
+| hipblas | package | OK, 7.1.1 | web package listings |
+| ROCm 40+ packages, 7.1.1, from Guix-HPC | comment | OK | https://hpc.guix.info/blog/2026/10/hip-and-rocm-as-first-class-citizens/ |
+| --amd-gpu transformation | comment | OK mechanism; DEFECT D12 citation | §9.1.2 pp. 196-198 |
+| rocm_agent_enumerator via guix shell rocminfo | comment | OK | §9.1.2 p. 198 |
+| render group claim | comment | NOTE, group added by (config users), outside scope; grep confirms | users.scm |
+| amdgpu firmware via use-nonguix-kernel | comment | UNVER, outside audited files | - |
+| with-cuda | export | OK mechanism; ordering claim UNVER (nonguix) | lines 79-91 |
+| cuda-toolkit | package | OK, in guix-science-nonfree, not Guix/nonguix | channel README; https://codeberg.org/janneke/guix-science-nonfree |
+| CUDA substitutes guix.bordeaux.inria.fr | comment | OK existence; DEFECT D6 not wired | channel README |
+| specification->package fails without channel | comment | OK reasoning | §11.2 p. 263 |
+| nvda / nvda-580 / mesa graft / libcuda LD_PRELOAD | comment | UNVER, nonguix/project modules | NumPEx docs support LD_PRELOAD generally |
+| python-pytorch / opencv variants | comment | UNVER, repo itself flags this | - |
+| Cookbook ch. 7-8 shells/manifests pointer | comment | OK, ch. 7 Software Development, ch. 8 Environment management | cookbook pp. 78, 89 |
+| HSA_OVERRIDE_GFX_VERSION | comment | UNVER diagnostic | - |
+
+*** config/packages.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu), (gnu system) | imports | OK / NOTE redundancy | §11.3 |
+| (gnu packages) | import | OK, specification->package | §11.2 p. 263 |
+| add-packages | export | OK, operating-system-packages is correct accessor | §11.3 pp. 271-272 |
+| add-package | export | OK, trivial wrapper | lines 20-22 |
+| with-dev-tools | export | OK packages; git-variant claim UNVER | lines 24-33 |
+| gcc-toolchain | package | OK | §7.4 p. 106; §8.4 p. 128 |
+| make | package | OK | §8.4 p. 128 |
+| gdb | package | OK | manual (gnu packages gdb); web source |
+| pkg-config | package | OK, name resolves despite same-named macro in module | web source (gnu packages pkg-config) |
+| python | package | OK, Python 3 package; python-wrapper is the python-symlink variant | web source (gnu packages python) |
+| guile | package | OK | manual specification->package examples |
+| with-latex | export | OK packages; DEFECT D13 wording | lines 35-48 |
+| texlive-scheme-basic | package | OK | ch. 18 p. 870 |
+| texlive-collection-latexrecommended | package | OK | ch. 18 p. 870 |
+| texlive-collection-fontsrecommended | package | OK | ch. 18 p. 870 |
+| rubber | package | OK | ch. 18 p. 870 |
+| guix search texlive advice | comment | OK | ch. 18 pp. 870-871 |
+| monolithic texlive 4+ GiB claim | comment | UNVER, devel manual silent | ch. 18 p. 870 |
+| with-arduino-tools | export | OK packages; D10 claim fixed 2026-12-20 | lines 50-63 |
+| gcc-cross-avr-toolchain | package | OK | https://packages.guix.gnu.org/packages/gcc-cross-avr-toolchain/14.3.0/ |
+| avrdude | package | OK | web source (gnu packages flashing-tools) |
+| arduino-cli present, packages.scm:64 (was absence claim) | package | OK, added fixed 2026-12-20 (was DEFECT D10, stale) | Cuirass / listings |
+| Arduino IDE absence claim | comment | UNVER negative claim | web search |
+| dialout group claim | comment | NOTE, (config users) adds it; grep confirms | users.scm |
+
+*** config/services.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu) | import | NOTE, possibly redundant | - |
+| (gnu system) | import | OK | §11.3 |
+| (gnu services) | import | OK, service-kind | §11.19.3 p. 768 |
+| (srfi srfi-1) | import | OK, remove | cookbook §1.1 |
+| add-service | export | DEFECT D1, D7 | lines 15-20 |
+| add-services | export | DEFECT D1, D7; argument order preserved | lines 22-27 |
+| remove-service | export | DEFECT D1; cannot remove essential services | lines 29-37 |
+| service-kind + eq? comparison | procedure | OK, matches manual idiom | §11.19.3 p. 768 |
+| operating-system inherit | record syntax | OK | §11.3 |
+
+*** config/core.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu) | import | OK umbrella; exact re-export paths UNVER | manual examples |
+| (gnu system) | import | OK | §11.3 |
+| (srfi srfi-1) | import | OK, fold | cookbook §1.1 |
+| %bare-minimum-os | export | OK record; DEFECT D14 comment | lines 37-53 |
+| operating-system | record | OK | §11.3 pp. 269-273 |
+| host-name | field | OK, required | §11.3 p. 271 |
+| timezone | field | OK, default Etc/UTC | §11.3 p. 272 |
+| locale | field | OK, default en_US.utf8 | §11.3 p. 272 |
+| keyboard-layout field | field | OK, default #f | §11.3 p. 270 |
+| keyboard-layout procedure | procedure | OK, (keyboard-layout "us") valid | §11.8 pp. 289-291 |
+| bootloader field | field | OK | §11.3 p. 270; §11.15 p. 740 |
+| bootloader-configuration | record | OK | §11.15 pp. 740-742 |
+| bootloader-configuration bootloader | field | OK | §11.15 p. 741 |
+| grub-bootloader | variable | OK, legacy BIOS GRUB | §11.15 p. 740 |
+| bootloader-configuration targets | field | OK, list of device strings | §11.15 p. 742 |
+| file-systems | field | OK | §11.3 p. 271; §11.4 pp. 274-278 |
+| file-system device/mount-point/type | fields | OK | §11.4 p. 274 |
+| file-system-label | procedure | OK | §11.4 p. 278 |
+| %base-file-systems | variable | OK, essential file systems | §11.4 p. 278 |
+| users / %base-user-accounts | field/variable | OK, root auto-added | §11.3 p. 271; §11.7 p. 289 |
+| packages / %base-packages | field/variable | OK | §11.3 pp. 271-272 |
+| services / %base-services | field/variable | OK | §11.3 p. 272; §11.10.1 p. 294 |
+| apply-transforms | export | OK, fold left-to-right | lines 60-64 |
+| form | export | OK | lines 77-78 |
+| compose-transforms | export | OK | lines 93-95 |
+| placeholder root label / /dev/sda | values | NOTE, documented placeholders | lines 34-36 |
+
+*** config/home.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| (gnu home) | import | OK, home-environment, %base-home-services | §13.3 p. 793 |
+| (gnu home services) | import | OK, essential service types | §13.4.1 p. 794 |
+| (gnu home services shells) | import | OK, home-bash | p. 791 |
+| (gnu home services dotfiles) | import | OK, home-dotfiles | p. 796 |
+| (gnu services) | import | OK, service | §11.19.3 |
+| (srfi srfi-1) | import | OK, fold | cookbook §1.1 |
+| %bare-minimum-home | export | OK, restates defaults harmlessly | lines 44-47 |
+| home-environment packages | field | OK, default () | §13.3 p. 793 |
+| home-environment services | field | OK here; DEFECT D2 in add-home-service | §13.3 p. 793 |
+| home-environment essential-services | field not used | OK, left alone | §13.3 p. 793 |
+| %base-home-services | variable | OK, from (gnu home); log-rotation, shepherd timer/transient | p. 794; gnu/home.scm |
+| apply-home-transforms | export | OK | lines 49-54 |
+| form-home | export | OK | lines 56-59 |
+| compose-home-transforms | export | OK | lines 61-64 |
+| add-home-packages | export | OK, home-environment-packages correct accessor | lines 66-71 |
+| add-home-service | export | DEFECT D2, D7 | lines 73-78 |
+| home-environment-services | procedure | DEFECT D2, not the field accessor | gnu/home.scm |
+| with-home-bash | export | OK fields; inherits D2, D7 | lines 80-88 |
+| home-bash-service-type | service type | OK | pp. 799-801 |
+| home-bash-configuration guix-defaults? | field | OK, default #t boolean; #f also safe on Guix System | p. 800 |
+| home-bash fields not exposed | fields | NOTE: package, environment-variables, variables, aliases, bash-profile, bashrc, bash-logout | pp. 800-801 |
+| with-home-dotfiles | export | excluded fixed 2026-12-20 (was DEFECT D3); D8, inherits D2, D7 tags remain as recorded | lines 90-114 |
+| home-dotfiles-service-type | service type | OK | p. 798 |
+| home-dotfiles-configuration source-directory | field | OK type string, default (current-source-directory); DEFECT D8 | p. 798 |
+| home-dotfiles-configuration directories | field | OK, list of strings | p. 798 |
+| home-dotfiles-configuration layout | field | OK, plain/stow symbol, default plain | p. 798 |
+| home-dotfiles-configuration excluded '(".*~" ".*\\.swp" "/\\.git/.*" "\\.gitignore" "README\\.org") home.scm:119-120 | field | OK, fixed 2026-12-20 (was DEFECT D3: \\.git would have excluded .gitconfig) | p. 798 |
+| home-dotfiles-configuration packages | field not used | NOTE, ignored for plain layout | p. 798 |
+| guix home reconfigure command | comment | OK; -L load path standard, not checked in home section | §13.1 p. 792 |
+| clash backup claim | comment | OK broadly | pp. 791, 799 |
+
+*** channels.scm
+
+| Symbol / field | Kind | Verdict | Source |
+|---|---|---|---|
+| bare channel file, no use-modules | form | OK, channel environment binds names | §6.1 p. 75; §6.6 p. 79 |
+| cons* | procedure | OK pattern | §6.1 p. 75; nonguix README |
+| channel name/url/introduction | fields | OK, quoted symbol / string / introduction | ch. 6 p. 75 |
+| make-channel-introduction | procedure | OK | §6.6 p. 79 |
+| openpgp-fingerprint | procedure | OK | §6.6 p. 79 |
+| %default-channels | variable | OK | §6.1 p. 75 |
+| guix-science-nonfree name/url | values | OK | upstream README |
+| guix-science-nonfree introduction commit 58661b11... | value | OK, exact match incl. fingerprint grouping | upstream README |
+| guix-science-nonfree fingerprint CA4F 8CF4 ... 1A37 8446 | value | OK, exact match | upstream README |
+| guix-science dependency not listed | omission | OK, declared dependencies fetched automatically | §6.10 pp. 82-83 |
+| nonguix name/url | values | OK | upstream README |
+| nonguix introduction commit 897c1a47... | value | OK, exact match | upstream README |
+| nonguix fingerprint 2A39 3FFF ... 22FB B2D5 | value | OK, exact match | upstream README |
+| commented xlibre file:// channel | form | OK in principle, local Git channel; no introduction = unauthenticated, acknowledged | §6.2 p. 76; §6.8 pp. 80-81 |
+| copy to ~/.config/guix/channels.scm | instruction | OK for user; DEFECT D9 system/root, D16 header | §6.1 p. 75 |
+| substitutes comments | comment | DEFECT D6 | upstream READMEs |
+** Unverifiable
+
+Not counted as defects. Each needs a Guix run, upstream check, or
+project decision to settle.
+
+1. Exact runtime failure mode from duplicated essential services
+   (D1, D2, D7): source-derived, not reproduced.
+2. Whether =modify-services= silently ignores a clause for an absent
+   =guix-service-type= (manual pp. 768-769 does not state it). The
+   builds transforms assume the guix service survives earlier
+   transforms and do not fail loudly if it does not.
+3. Wrapper input validation generally: =peer-build-machine= does not
+   validate name/host-key types or format, speed/parallel-builds
+   positivity; publish port/host/cache and dotfiles layout are
+   unchecked beyond Guix record behaviour.
+4. Exact module re-export paths through the =(gnu)= umbrella for
+   core/builds symbols, and whether some =(gnu)= / =(gnu system)= /
+   =(srfi srfi-1)= imports are redundant. Harmless either way.
+5. =plain-file= same-name, distinct-content store-path behaviour for
+   multiple peer signing keys (reasoned OK via content hash).
+6. "Guix errors on two variants of one package in the profile"
+   (=packages.scm:29=, stock vs LibreSSL git): plausible profile
+   collision, not verified in the manual.
+7. Whether the monolithic =texlive= package still exists at manual
+   edition =c486ea4=; devel manual ch. 18 no longer mentions it.
+8. Arduino IDE absence from Guix proper: negative claim supported
+   by search only, not exhaustive channel enumeration.
+9. ROCm consumer-Radeon target coverage, =HSA_OVERRIDE_GFX_VERSION=,
+   render-group sufficiency, amdgpu firmware transform.
+10. CUDA driver/toolkit pairing (=nvda-580=), mesa-to-nvda graft
+    ordering for =with-cuda=, =libcuda.so= search paths / LD_PRELOAD
+    need on Guix System with the nonguix driver.
+11. Whether =python-pytorch= / =opencv= variants are ROCm/CUDA
+    enabled at the pinned commits (repo flags this itself).
+12. Firewall rules for the publish port and completion of SSH
+    authorized-keys for the offload identity: outside audited
+    files, documented as CHANGE-ME in formed configs.
+13. Historical claims: third-party xlibre channel expired
+    certificate / no introduction; introduction verification dates
+    in comments (current values re-verified 2026-12-20); nonguix
+    "no security team" characterisation.
+14. Ordering semantics worth a note, not counted: =add-service=
+    conses (later transform's service first), =add-services=
+    preserves argument order, =add-packages= / =add-home-packages=
+    prepend, so repeated transforms reverse package order. No
+    evidence this matters for Guix service/package lists.
+15. Exact current versions of dev packages beyond existence;
+    versions are not pinned by =specification->package= names.
+
+* Ledger: nonguix, xlibre, users, systems, home
+
+** Verified correct (selected, with grounds)
+- nonguix transformation signature: upstream
+  nonguix-transformation-nvidia [#:driver nvda-580]
+  [#:remove-nvenc-restriction? #f] [#:open-source-kernel-module? #f]
+  [#:kernel-mode-setting? #t] [#:configure-xorg? #f] [#:dynamic-boost? #f].
+  with-nvidia exposing only #:driver/#:configure-xorg? is a valid subset;
+  defaults left alone are right for Pascal/Maxwell (open kernel module is
+  Turing+/required Blackwell; dynamic-boost is Ampere+ laptops; KMS #t is
+  required for Wayland — Alienware leaving #:configure-xorg? #f is correct
+  for pure Wayland, CRT passing sddm-service-type is correct for X11 SDDM,
+  #t would mean %desktop-services' GDM).
+- Driver branches: upstream table — nvda-580 supports Pascal (GTX 1060) and
+  Maxwell (GTX 970M/980M class); nvda-620 drops both; nvda-470 also supports
+  them but is marked unsupported/no security updates. Docstrings in
+  nonguix.scm and both NVIDIA systems match.
+- Kernel/firmware vars+modules: linux and linux-firmware from
+  (nongnu packages linux); microcode-initrd from (nongnu system linux-initrd)
+  as (initrd microcode-initrd); iwlwifi-firmware from
+  (nongnu packages firmware); nvda-580 from (nongnu packages nvidia);
+  nonguix-transformation-nvidia from (nonguix transformations). All imports
+  present in nonguix.scm. (kernel linux) / (initrd ...) / (firmware ...)
+  are operating-system fields, Manual §11.3 pp.270-271.
+- Steam: package name "steam" exists in nonguix (module
+  (nongnu packages game-client), renamed from steam-client);
+  specification->package without importing the package module is documented
+  (Manual §11.2 p.263, §13.4.1 p.795), so the missing game-client import is
+  not a load defect, though it makes the dependency invisible and subject
+  to channel search. GUIX_SANDBOX_EXTRA_SHARES claim verified in nonguix
+  news. ~/.local/share/guix-sandbox-home path: unverifiable (below).
+- xlibre record surgery: sddm-configuration has an xorg-configuration field
+  (Manual §11.10.8 p.382, default (xorg-configuration)); (gnu services sddm)
+  exports sddm-configuration, sddm-configuration?, sddm-service-type
+  (and sddm-service) — not the field accessors; accessor name
+  sddm-configuration-xorg confirmed in Guix source history, so
+  (record-accessor rtd index) -- index, not name; name form was the 2026-12-22 make-check bug, fixed in tests and config/xlibre.scm
+  from (rnrs records procedural) is the right workaround shape.
+  xorg-configuration fields server/modules/drivers/fonts/extra-config/
+  keyboard-layout/server-arguments: Manual §11.10.8 pp.385-386;
+  modules default %default-xorg-modules, server default xorg-server.
+  inherit on both records preserves theme/display-server (SDDM) and
+  fonts/drivers/extra-config/server-arguments (xorg). memq removal of
+  %default-xorg-modules relies on package-object identity; the NVIDIA
+  transformation grafts at lowering time rather than rewriting package
+  objects in the service list, so identity should hold — but see
+  Unverifiable. modify-services syntax (type config => body):
+  Manual §11.19.3 p.767 and examples §11.2 p.267.
+- operating-system fields used (in-scope + dependencies): host-name,
+  timezone, locale, keyboard-layout, bootloader, kernel, initrd, firmware,
+  kernel-arguments, mapped-devices, file-systems, swap-devices, users,
+  packages, services, privileged-programs — all §11.3 pp.269-272.
+  Locale en_AU.utf8 is auto-added to locale-definitions (§11.9 p.291);
+  timezone string form §11.3 p.272.
+- user-account fields name/group/supplementary-groups/comment/
+  home-directory: §11.7 pp.287-288. No authorized-keys field exists —
+  users.scm docstring correct; keys belong to openssh-configuration.
+  plain-file from (guix gexp): §8.12 (plain-file name content); SSH key as
+  plain-file is the manual's own pattern for authorized-keys.
+  Supplementary groups: wheel/netdev/audio/video is the manual example set
+  (§11.2 pp.265-267); lp for BlueZ D-Bus access is Guix's documented
+  requirement (older manual text; devel manual bluetooth section
+  §11.10.10 pp.413-415 no longer states it). render/dialout/cgroup/lp
+  existence in %base-groups: manual §11.7 p.289 only exemplifies
+  root/wheel/users/audio/disk/cdrom — full list unverifiable here, and
+  users.scm already flags getent verification. A nonexistent supplementary
+  group failing activation is the stated risk, correctly flagged.
+- file-system fields device/mount-point/type/flags/options/
+  needed-for-boot?/check?/create-mount-point?/dependencies: §11.4
+  pp.274-277. file-system-label device form p.275; mapped-device source
+  must be referred to as /dev/mapper/NAME p.275 (storage.scm does this).
+  EFI: grub-efi-bootloader targets are EFI mount points, usually /boot/efi
+  (§11.15 p.742); (targets (list "/boot/efi")) correct. bootloader-
+  configuration fields bootloader/targets §11.15 pp.740-742;
+  grub-bootloader/grub-efi-bootloader both listed.
+- mapped-device fields source/target/targets/type/arguments: §11.5
+  pp.280-282. storage.scm uses (targets (list target)) — valid per manual.
+  NOTE: storage header claim that singular (target ...) is rejected
+  contradicts the devel manual, which documents target and uses it in
+  examples (pp.281-282); targets is safe either way, the claim is not
+  established. luks-device-mapping §11.5 p.281. Source as (uuid ...) is
+  used in manual examples §11.2 p.265.
+- swap-space fields target/dependencies: §11.6 pp.284-286; encrypted-swap
+  + resume=/dev/mapper/cryptswap matches the manual's own hibernation
+  example p.286. Zram instead of swap on Ryzen, no hibernation: consistent.
+- %base-*/%desktop-services claims: services default %base-services,
+  packages default %base-packages, users default %base-user-accounts,
+  groups default %base-groups (§11.3 p.271); %base-services contents
+  described §11.10.1 p.294 (mingetty, syslogd, nscd, udev, ...);
+  %desktop-services builds on %base-services and adds login manager,
+  screen lockers, NetworkManager+modem, energy/color, elogind, polkit,
+  GeoClue, AccountsService, NTP, Avahi (§11.10.10 p.400). Bluetooth is not
+  in that list, supporting the "not in %desktop-services" claim; exact
+  list is source-only (below). use-desktop-services replacing the list
+  wholesale, and therefore pipeline ordering (desktop before all
+  service-adding transforms; nvidia last), is correct in all four systems:
+  bluetooth/zram/security/builds/podman/packages all come after the
+  desktop profile; users/packages/file-systems are not services and are
+  unaffected by the replacement.
+- Duplicate services hunt: no live duplicates found. SDDM once (GDM
+  removed first, x86_64); plasma/mate once; bluetooth remove-then-add
+  (laptops) or remove-only (desktops); sysctl remove-then-add in
+  with-hardened-base; openssh once (with-ssh never used with
+  with-hardened-ssh); nftables/fail2ban/guix-publish/iptables/
+  rootless-podman once each; guix-service-type modified, not added, by
+  both build-offloading and peer-substitutes (compose order fine);
+  etc-service-type doas entry is an extension (multiples allowed);
+  set-xorg-configuration extensions (NVIDIA, CRT modeline, burn-in) are
+  extensions targeting sddm-service-type, designed to compose/merge.
+  Duplicate packages: none obvious; stock git/curl/wget filtered by
+  with-libressl-tools, no system adds stock git. Build-mesh peers: each
+  machine lists the other three (cyberia host-name), URLs/signing-key
+  placeholders match peer lists, speeds consistent (cyberia 4, alienware 2,
+  thinkpad/crt 1), firewall publish port = %publish-port 8181 everywhere.
+- Home: form-home/with-home-bash/with-home-dotfiles all exported by
+  (config home), the only import — sufficient. home-environment fields
+  packages/services §13.3 p.793; %base-home-services default p.794.
+  home-bash-configuration guix-defaults? and home-dotfiles-configuration
+  source-directory/layout/directories/excluded fields: §13.4.2/§13.4.4
+  (dotfiles fields p.799 area; layout 'plain installs tree as-is).
+  Passing absolute %dotfiles-repo as source-directory is the documented
+  way to avoid cwd/source-location dependence. files/ currently contains
+  only README.org (excluded), so dotfiles deployment is presently empty —
+  stated in the file, not a defect.
+** Symbol ledger (every symbol in in-scope files)
+*** config/nonguix.scm
+Imports: (gnu) operating-system/inherit; (gnu packages)
+specification->package; (gnu system) operating-system-firmware,
+operating-system-packages; (nongnu packages linux) linux, linux-firmware;
+(nongnu packages firmware) iwlwifi-firmware; (nongnu packages nvidia)
+nvda-580; (nongnu system linux-initrd) microcode-initrd;
+(nonguix transformations) nonguix-transformation-nvidia.
+Exports/definitions: use-nonguix-kernel (fields kernel/initrd/firmware —
+see D4); use-iwlwifi-firmware-only (firmware cons* — see D1);
+with-nvidia #:driver #:configure-xorg? (verified above);
+with-steam (packages cons specification->package "steam" — see D2).
+All symbols resolve; no missing import.
+*** config/xlibre.scm
+Imports: (gnu), (gnu system) operating-system/operating-system-services;
+(gnu services) modify-services; (rnrs records procedural) record-accessor,
+record-type-descriptor; (gnu services sddm) sddm-service-type,
+sddm-configuration; (gnu services xorg) xorg-configuration,
+xorg-configuration-modules, %default-xorg-modules; (srfi srfi-1) remove;
+(xlibre) xlibre-server, xlibre-input-libinput — own channel, not in this
+repo, exports unverifiable here. Builtins: define-module, lambda, let,
+cons, memq, quote. Export: with-xlibre. Fields: services;
+sddm-configuration inherit + xorg-configuration; xorg-configuration
+inherit + server + modules. All Guix-side symbols resolve (see D5).
+*** config/users.scm
+Imports: (gnu), (gnu system) operating-system/operating-system-users,
+user-account; (guix gexp) plain-file. Exports: %ajbeckett-ssh-key
+(plain-file "id_ed25519.pub" ...), add-user (users cons), make-user
+(user-account name/comment/group/home-directory/supplementary-groups).
+define* keywords #:comment #:group #:home-directory
+#:supplementary-groups; string-append. All resolve (see D3, groups note).
+*** config/systems/*.scm (current state, grepped 2026-12-20)
+
+Derived by grepping the four machine files as they stand.
+This replaces a stale pre-rework description (deleted
+=(config identity)= / =(config boot)= modules, deleted
+generic storage transforms, and a since-renamed machine);
+those names appear here only as history.  No API
+verification is claimed for this section beyond what the
+ledger rows above support; systems-level APIs not otherwise
+ledgered are UNVERIFIED (see "Ledger additions").
+
+Common to all four: =%lan-subnet= "192.168.20.0/24" and
+=%luks-uuid= placeholder "00000000-0000-0000-0000-000000000000"
+(CHANGE-ME) defined literally; timezone "Australia/Adelaide",
+locale "en_AU.utf8", keyboard-layout "us", grub-efi-bootloader
+with targets '("/boot/efi"), btrfs subvolumes @, @gnu, @home,
+@var, @snapshots (options "subvol=...,compress=zstd", flags
+'(no-atime), create-mount-point? #t) plus vfat EFI at
+/boot/efi via (file-system-label "EFI"), %base-file-systems
+appended.  Packages via specification->package: emacs,
+librewolf, flatpak, distrobox on all four.
+
+- =cyberia.scm=: imports (gnu), (gnu packages),
+  (gnu services linux), (gnu system file-systems),
+  (gnu system mapped-devices), (gnu system uuid),
+  (config core/users/packages/desktop/security/containers/
+  builds/gpu/nonguix).  Literal %cryptroot mapped-device:
+  (source (uuid %luks-uuid)), (targets (list "cryptroot")),
+  luks-device-mapping, (arguments '(#:allow-discards? #t));
+  host-name "cyberia"; no swap-devices, no kernel-arguments
+  resume.  Pipeline (form %cyberia ...): use-nonguix-kernel,
+  with-kde-desktop, without-bluetooth, add-service of
+  zram-device-service-type / zram-device-configuration
+  (size "16G", compression-algorithm 'zstd) -- verified
+  2026-12-21, see Ledger additions -- with-hardened-base (gaming),
+  with-hardened-ssh, with-build-mesh, add-user, with-podman,
+  with-steam, with-rocm, with-dev-tools, with-latex,
+  with-arduino-tools, add-packages (also gamemode,
+  vulkan-tools, mesa-utils).
+- =alienware-15r1.scm=: imports (gnu), (gnu packages),
+  (gnu system file-systems), (config core/users/packages/
+  desktop/security/storage/containers/builds/gpu/nonguix).
+  Literal %mapped-devices from single-password-luks-lvm,
+  host-name "alienware-r15", kernel-arguments cons
+  "resume=/dev/mapper/vg0-swap" onto
+  %default-kernel-arguments, swap-space target
+  "/dev/mapper/vg0-swap" with dependencies %mapped-devices,
+  btrfs on /dev/mapper/vg0-root.  Pipeline:
+  use-nonguix-kernel, with-kde-desktop,
+  with-hardened-bluetooth, with-hardened-base (gaming),
+  with-hardened-ssh, with-build-mesh, add-user, with-podman,
+  with-dev-tools, with-latex, with-arduino-tools,
+  add-packages, (with-steam #:package-name
+  "steam-nvidia@580") -- verified specification, see Ledger
+  additions -- with-cuda, with-nvidia.
+- =thinkpad-t450s.scm=: imports (gnu), (gnu packages),
+  (gnu system file-systems), (config core/users/packages/
+  desktop/security/storage/containers/builds/gpu/nonguix).
+  Literal %mapped-devices from single-password-luks-lvm,
+  host-name "thinkpad-t450s", resume kernel argument and
+  swap-space as on the Alienware, btrfs on
+  /dev/mapper/vg0-root.  Pipeline: use-nonguix-kernel,
+  with-mate-desktop, with-hardened-bluetooth (with-xlibre
+  present only commented out), with-hardened-base (dev),
+  with-hardened-ssh, with-build-mesh, add-user, with-podman,
+  with-dev-tools, with-latex, with-arduino-tools,
+  add-packages.
+- =nvidia-crt.scm=: imports (gnu), (gnu packages),
+  (gnu services sddm), (gnu system file-systems),
+  (gnu system mapped-devices), (gnu system uuid),
+  (config core/users/packages/desktop/security/containers/
+  builds/gpu/nonguix).  Literal %cryptroot mapped-device as
+  on cyberia (uuid source, "cryptroot" target,
+  luks-device-mapping, #:allow-discards? #t), host-name
+  "nvidia-crt", no swap.  Pipeline: use-nonguix-kernel,
+  with-mate-desktop, without-bluetooth, with-hardened-base
+  (dev), with-hardened-ssh, with-build-mesh, add-user,
+  with-podman, with-dev-tools, with-latex,
+  with-arduino-tools, add-packages, with-cuda,
+  (with-nvidia #:configure-xorg? sddm-service-type),
+  with-crt-monitor, with-crt-burn-in-protection
+  (with-xlibre commented out).
+
+Package-spec existence (emacs/librewolf/flatpak/distrobox/
+gamemode/vulkan-tools/mesa-utils) was not checked against a
+package index in this pass; specification->package will
+error loudly if absent.  UNVERIFIED.
+*** config/home/ajbeckett.scm
+Import: (config home) form-home, with-home-bash, with-home-dotfiles
+(#:source-directory). Local: %dotfiles-repo. All resolve.
+** Unverifiable in this audit (needs Guix / source / hardware)
+- transformations.scm mechanism: exact set-xorg-configuration extension
+  shape, mesa->nvda graft reach (packages added after, steam container,
+  CUDA), kernel-loadable-modules/udev/blacklist handling, and whether
+  handle-xorg-configuration merge really appends modules/drivers/
+  extra-config and keeps a non-default (XLibre) server when extensions
+  were added before with-xlibre in pipeline order. Code claims verified
+  2026-12-13 by reading source; not re-verified here.
+- %default-xorg-modules exact contents (vesa/fbdev/nouveau/ati/libinput
+  claim), %base-groups exact contents (render/dialout/cgroup/lp),
+  %base-packages exact contents, %desktop-services exact list (bluetooth
+  absence, cups vs cups-polkit, pulseaudio/alsa), %base-home-services
+  exact list. Manual describes, does not enumerate.
+- (xlibre) channel exports xlibre-server/xlibre-input-libinput, their ABI
+  compatibility, modesetting-built-in claim, NVIDIA 580-on-XLibre
+  IgnoreABI claim, libinput version crash issue. Channel not in repo.
+- Steam sandbox home path, steam-nvidia@580 necessity (D2 runtime),
+  Alienware exact GPU / hybrid-graphics (Optimus/PRIME) behaviour,
+  SDDM Wayland greeter on Maxwell, CRT modeline/DPMS on the real tube,
+  hibernation resume from encrypted swap, LUKS/btrfs boot, placeholder
+  UUIDs/host keys/signing keys (documented CHANGE-ME blockers), package
+  spec existence (emacs/librewolf/flatpak/distrobox/gamemode/
+  vulkan-tools/mesa-utils/steam), en_AU.utf8 + Australia/Adelaide runtime.
+- Whether singular mapped-device target is rejected (manual says valid).

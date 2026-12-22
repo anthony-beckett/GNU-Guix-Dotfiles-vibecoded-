@@ -93,15 +93,19 @@ guix-xlibre channel; see the header comment."
   (lambda (os)
     (operating-system (inherit os)
       (services
-       (modify-services (operating-system-services os)
+       (modify-services (operating-system-user-services os)
          (sddm-service-type config =>
            (sddm-configuration
             (inherit config)
             (xorg-configuration
-             (let ((xorg ((record-accessor
-                           (record-type-descriptor config)
-                           'xorg-configuration)
-                          config)))
+             ;; record-accessor takes a field index, not a name.
+             (let* ((rtd (record-type-descriptor config))
+                    (index (list-index
+                            (lambda (name)
+                              (eq? name 'xorg-configuration))
+                            (vector->list
+                             (record-type-field-names rtd))))
+                    (xorg ((record-accessor rtd index) config)))
                (xorg-configuration
                 (inherit xorg)
                 (server xlibre-server)

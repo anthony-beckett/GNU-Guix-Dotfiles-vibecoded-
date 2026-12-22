@@ -3,85 +3,105 @@
 
 * Functional GNU Guix system configuration
 
-Every part of a system configuration is a function:
+Every shared part of a system configuration is a function:
 
 #+BEGIN_SRC scheme
 operating-system -> operating-system
 #+END_SRC
 
-There are no configuration modules. A *formed configuration* — the
-thing you actually point Guix at, tailored to a particular system —
-is a pipeline combining those functions, plus the absolute minimum
-operating-system definition.
+A machine instantiation file -- ~config/systems/cyberia.scm~, say --
+defines that machine's particularities in the file itself: host
+name, storage (mapped devices, file systems, swap), bootloader,
+kernel arguments. Then it passes that definition through a
+pipeline of shared transform functions, in the same file. Guix
+builds that file.
 
 #+BEGIN_SRC scheme
-(form
-  (set-host-name %host-name)   ; "cyberia" -- a variable, per config
-  (set-timezone "Australia/Adelaide")
-  (use-nonguix-kernel)
-  with-kde-desktop
-  (with-hardened-base #:tier 'gaming)
-  (with-hardened-ssh
-   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
-  (add-user (make-user %user-name)))   ; "ajbeckett"
+(define %cyberia
+  (operating-system
+    (inherit %bare-minimum-os)
+    (host-name "cyberia")
+    (timezone "Australia/Adelaide")
+    ;; ... bootloader, mapped-devices, file-systems, literally ...
+    ))
+
+(form %cyberia
+      (use-nonguix-kernel)
+      with-kde-desktop
+      (with-hardened-base #:tier 'gaming
+                          #:lan-subnet %lan-subnet)
+      (with-hardened-ssh
+       #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
+      (add-user %ajbeckett))
 #+END_SRC
 
-~form~ starts from ~%bare-minimum-os~ (host name, bootloader, a root
-file system, base services/packages/accounts — nothing else) and
-applies each transform left to right.
+Machine particularities are never buried in library defaults:
+library functions take them as explicit arguments (the LAN subnet,
+the CRT modeline, the Podman user). The one exception is the user,
+who is identical on every machine and is defined once in
+~(config users)~.
 
-Full documentation is in [[DOCUMENTATION.org][DOCUMENTATION.org]]:
-the design rules, the four machines, the security model, and the
-FOSS / non-free tradeoff, with an honest list of what is still
-unverified.
+Full documentation is the programming manual:
+[[DOCUMENTATION.pdf][DOCUMENTATION.pdf]] (source:
+[[DOCUMENTATION.org][DOCUMENTATION.org]]) -- about one page per
+function, with UML diagrams. The verification ledger,
+[[docs/VERIFICATION.org][docs/VERIFICATION.org]], maps every Guix
+API used here to the manual section or source it was checked
+against. Nothing has been built or run on Guix yet; the manual
+says exactly what remains unverified.
 
 This repo lives at ~~/Projects/Guix~ on every machine.
 
 ** The four machines
 
-| Machine | Formed config | Desktop | Notes |
+| Machine | Instantiation | Desktop | Notes |
 |---|---|---|---|
-| Lenovo ThinkPad T450s | ~config/systems/thinkpad-t450s.scm~ | MATE | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
-| Ryzen 3700X gaming desktop, 32 GiB DDR4 | ~config/systems/ryzen-gaming.scm~ | KDE Plasma, Wayland | Host ~cyberia~. LUKS + zram, Steam |
-| Old desktop, NVIDIA GTX 1060, Sony Trinitron CRT | ~config/systems/nvidia-crt.scm~ | MATE | X11 only, LUKS, no swap |
-| Alienware laptop (believed r15), NVIDIA | ~config/systems/alienware-r15.scm~ | KDE Plasma, Wayland | Wi-Fi, LUKS + hibernate, hardened Bluetooth |
+| Ryzen 3700X gaming desktop, 32 GiB DDR4 | ~config/systems/cyberia.scm~ | KDE Plasma, Wayland | Host ~cyberia~. LUKS2 + btrfs + zram, Steam, ROCm |
+| Lenovo ThinkPad T450s | ~config/systems/thinkpad-t450s.scm~ | MATE | Wi-Fi (non-libre kernel: Intel firmware cannot load on linux-libre), LUKS2+LVM single-password root+swap, hibernate, hardened Bluetooth |
+| Old desktop, NVIDIA GTX 1060, Sony Trinitron CRT | ~config/systems/nvidia-crt.scm~ | MATE | X11 only, LUKS2 + btrfs, no swap, burn-in protection, CUDA |
+| Alienware 15 R1 laptop, NVIDIA | ~config/systems/alienware-15r1.scm~ | KDE Plasma, Wayland | Wi-Fi, LUKS2+LVM single-password root+swap, hibernate, hardened Bluetooth, Steam, CUDA |
 
-No GNOME anywhere. KDE Plasma for the powerful machines, MATE
-for the other two. Every machine runs hardened SSH (key-only),
-encrypted root, Podman / Distrobox / Flatpak, and the same
-package set: Librewolf, Emacs, LaTeX, dev tools, Arduino tools.
-Guix Home is in ~config/home/~ — see below.
+No GNOME anywhere, no GDM: SDDM is the login manager on every
+machine. KDE Plasma for the powerful machines, MATE for the
+other two. Every machine runs hardened SSH (key-only), encrypted
+root, rootless Podman / Distrobox / Flatpak, the build mesh
+(offload + publish + peer substitutes), and the same package set:
+Librewolf, Emacs, LaTeX, dev tools, Arduino tools. Guix Home is
+in ~config/home/~ -- see below.
 
 ** Layout
 
-#+BEGIN_SRC scheme
+#+BEGIN_SRC text
 channels.scm                 guix + nonguix + guix-science-nonfree
 config/                      top-level module path: (config ...)
   core.scm      %bare-minimum-os, form, apply-transforms, compose-transforms
-  identity.scm  set-host-name, set-timezone, set-locale, set-keyboard-layout
-  boot.scm      use-bios/efi-bootloader, set-root-file-system, add-file-system
   services.scm  add-service, add-services, remove-service
-  users.scm     %ajbeckett-ssh-key, add-user, make-user
+  users.scm     %user-name, %ajbeckett, %ajbeckett-ssh-key,
+                add-user, make-user -- the user, defined once
   packages.scm  add-packages, add-package, with-dev-tools,
                 with-latex, with-arduino-tools
   desktop.scm   use-desktop-services, with-kde, with-mate, with-sddm,
                 with-ssh, with-dhcp, with-crt-monitor,
                 without-bluetooth, with-hardened-bluetooth,
-                with-kde-desktop, with-mate-desktop
+                with-kde-desktop, with-mate-desktop,
+                with-crt-burn-in-protection
   security.scm  opendoas, no-sudo, hardened kernel args, hardened
-                sysctl, nftables firewall, hardened SSH, LibreSSL tools
-  storage.scm   with-luks-root, with-encrypted-swap,
-                with-hibernate, with-zram, with-btrfs-layout
+                sysctl, nftables firewall, hardened SSH, fail2ban,
+                LibreSSL tools, with-hardened-base
+  storage.scm   single-password-luks-lvm + LUKS2 formatting notes
+                (storage layout itself lives in the machine files)
   containers.scm  with-podman (rootless Podman)
   builds.scm    build mesh: offload + publish + peer substitutes
   gpu.scm       with-rocm (AMD), with-cuda (NVIDIA)
-  xlibre.scm    with-xlibre — staged, needs our xlibre channel
+  xlibre.scm    with-xlibre -- staged, needs our xlibre channel
                 (~/Projects/guix-xlibre, its own repo)
-  home.scm      %bare-minimum-home, form-home, with-home-bash,
-                with-home-dotfiles
+  home.scm      %bare-minimum-home, form-home,
+                apply-home-transforms, compose-home-transforms,
+                add-home-packages, add-home-service,
+                with-home-bash, with-home-dotfiles
   nonguix.scm   use-nonguix-kernel, use-iwlwifi-firmware-only,
-                with-nvidia, with-steam — NON-FREE, see DOCUMENTATION.org §6
-  systems/      the four formed operating-system configs (above)
+                with-nvidia, with-steam -- NON-FREE, see the manual
+  systems/      the four machine instantiations (above)
   services/     custom system-level services (none yet)
   packages/     custom package definitions (none yet)
   home/
@@ -90,20 +110,26 @@ config/                      top-level module path: (config ...)
 files/          dotfiles deployed as-is into $HOME
 tests/
   transforms-test.scm   pipeline checks, run on Guix (see below)
-docs/diagrams/          PlantUML sources + rendered SVG
+docs/
+  diagrams/     PlantUML sources + rendered PNG (manual figures)
+  VERIFICATION.org      API verification ledger
+  manual-header.typ     typst header for building the manual
 README.org              this file
-DOCUMENTATION.org       design document
+DOCUMENTATION.org       programming manual (source)
+DOCUMENTATION.pdf       programming manual (compiled)
 #+END_SRC
 
 ** Writing a new transform
 
-One field, one function, nothing else moves:
+One idea, one function, nothing else moves. A transform takes an
+operating-system and returns one with a single change:
 
 #+BEGIN_SRC scheme
-(define (set-timezone timezone)
+(define (with-example)
   (lambda (os)
     (operating-system (inherit os)
-      (timezone timezone))))
+      (packages (cons (specification->package "example")
+                      (operating-system-packages os))))))
 #+END_SRC
 
 A *profile* is several transforms composed into one, so it is
@@ -118,77 +144,88 @@ itself a single reusable function:
                                  #:theme "breeze")))
 #+END_SRC
 
-** Writing a new formed config
+** Writing a new machine instantiation
 
-Copy the closest ~config/systems/*.scm~, change the pipeline, done. The
-file must evaluate to an ~<operating-system>~ — ~form~ already
-returns one, so the file is just the ~(form ...)~ call. No module
-header, no ~(operating-system ...)~ literal.
+Copy the closest ~config/systems/*.scm~. Define the machine
+literally -- host name, timezone, locale, keyboard layout,
+bootloader, mapped devices, file systems, swap, kernel
+arguments -- as a base definition inheriting ~%bare-minimum-os~,
+then pass it through the pipeline with ~(form %machine ...)~.
+The file's value is the resulting operating-system; Guix builds
+the file. Do not add machine particularities to the library:
+pass them as arguments.
 
 ** Using it
 
 Run from the repo root, so ~-L .~ puts ~(config ...)~ on
 Guix's load path:
 
-#+BEGIN_SRC scheme
+#+BEGIN_SRC shell
 # Check a config builds (no changes to the machine):
-guix system -L . build config/systems/ryzen-gaming.scm
+guix system -L . build config/systems/cyberia.scm
 
-# Try it in a VM first — do this before reconfiguring:
-guix system -L . vm config/systems/ryzen-gaming.scm
+# Try it in a VM first -- do this before reconfiguring:
+guix system -L . vm config/systems/cyberia.scm
 
 # Apply it for real:
-doas guix system -L . reconfigure config/systems/ryzen-gaming.scm
+doas guix system -L . reconfigure config/systems/cyberia.scm
 
 # Set up the home environment the same way:
 make home
 #+END_SRC
 
 Before reconfiguring, change the CHANGE-ME items in that
-machine's file: disk labels and LUKS UUIDs, plus the build
+machine's file: the LUKS UUID, disk labels, plus the build
 mesh's peer SSH host keys, peer signing keys, and offload
 identity (see the CHANGE-ME note above ~(with-build-mesh)~
-in that file). Find the real labels with ~lsblk -f~ on the
-target machine, and the LUKS UUIDs with
-~cryptsetup luksUUID /dev/...~ after creating the volumes.
-~grep -rn CHANGE-ME config/systems/~ lists everything left. Host names and the user name are variables
-(~%host-name~, ~%user-name~) at the top of each formed config.
+in that file). Format the LUKS volume as LUKS2 with PBKDF2 --
+see ~(config storage)~ for the exact command and why Argon2
+will not boot. ~grep -rn CHANGE-ME config/systems/~ lists
+everything left.
 
 ** Guix Home
 
-This repo lives at ~~/Projects/Guix~ on every machine.
 ~config/home/ajbeckett.scm~ is the home environment for every
 machine, built the same functional way (~form-home~ over
 ~%bare-minimum-home~): bash managed by Guix Home, and
 dotfiles from ~~/Projects/Guix/files/~ deployed
 as-is into ~$HOME~ (the path is the ~%dotfiles-repo~
-variable in ~config/home/ajbeckett.scm~ — change it there if the
+variable in ~config/home/ajbeckett.scm~ -- change it there if the
 checkout ever moves). Drop your dotfiles in there and run
-~make home~. See
-DOCUMENTATION.org §11 — including §11.1, on why per-user
-encrypted home directories that grow as needed are a bigger
-project, not a transform.
+~make home~.
 
 ** Tests
 
-#+BEGIN_SRC scheme
+#+BEGIN_SRC shell
 make check
 #+END_SRC
 
-That runs ~tests/transforms-test.scm~ under Guile on Guix. It checks
-that the pipeline applies transforms in order, that ~form~ starts
-from the bare minimum, that a composed profile is a single transform,
-and that adding a service/user/package actually lands in the formed
-OS, plus that the KDE/MATE profiles land correctly. It does not
-build a system image — ~guix system build~ above does that.
+That runs ~tests/transforms-test.scm~ under Guile on Guix. It
+asserts each transform's effect on the formed record -- pipeline
+order, desktop profiles, hardening, storage helper, build mesh,
+home transforms. It does not build a system image --
+~guix system build~ above does that. Nothing here is proven to
+evaluate until ~make check~ passes on Guix.
+
+** Building the manual
+
+#+BEGIN_SRC shell
+make manual
+#+END_SRC
+
+That compiles ~DOCUMENTATION.org~ to ~DOCUMENTATION.pdf~ with
+pandoc + typst (see the Makefile for the exact commands; the
+typst header is ~docs/manual-header.typ~). The PlantUML sources
+in ~docs/diagrams/~ are rendered to PNG for the manual; the
+compiled manual contains the rendered diagrams only, no
+PlantUML source. Re-rendering diagrams needs a JRE + the
+PlantUML jar (see the manual's introduction).
 
 ** What this is not
 
-- Not a channel, not a package set. (Guix Home *is* in here now,
-  in ~config/home/~ — the same functional idea, one level down.)
-- Not a service-manager abstraction. If a service needs Shepherd,
-  that is Guix's business, expressed as an ordinary service in the
-  pipeline — same as any other transform.
-- The bare minimum is deliberately boring. If you find yourself
-  adding a choice to ~%bare-minimum-os~, that choice is a transform
-  and belongs in the pipeline instead.
+- Not a channel, not a package set.
+- Not a service-manager abstraction. Services are ordinary Guix
+  services added by transforms.
+- The bare minimum is deliberately boring. If a choice is
+  particular to one machine, it belongs in that machine's
+  instantiation file; if it is shared policy, it is a transform.

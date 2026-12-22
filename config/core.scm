@@ -1,9 +1,12 @@
 ;;; config/core.scm --- the pipeline: os -> os
 ;;;
-;;; Every part of a system configuration is a function
+;;; Every shared part of a system configuration is a function
 ;;;     operating-system -> operating-system
-;;; A "formed" configuration is just a pipeline of those functions
-;;; applied to the absolute minimum operating-system definition.
+;;; A machine instantiation file (config/systems/*.scm) defines
+;;; that machine's particularities literally -- host name, storage,
+;;; bootloader, kernel arguments -- as a base operating-system
+;;; definition, then passes that definition through a pipeline of
+;;; these functions, in the same file.  Guix builds that file.
 ;;;
 ;;; No modules, no inheritance soup.  Functions compose, reorder,
 ;;; and can be tested in isolation: give one an operating-system,
@@ -21,12 +24,16 @@
 ;;; The absolute minimum operating-system definition.
 ;;;
 ;;; Only what Guix itself demands: a host name, a bootloader, a root
-;;; file system, and the base services / packages / accounts.  Every
-;;; real choice -- timezone, locale, desktop, users, extra services --
-;;; is made by a transform, never here.  The root file system is a
-;;; placeholder labelled "guix-root": a formed config replaces it
-;;; with its own disk, via (set-root-file-system ...) in
-;;; (config boot).
+;;; file system, and the base services / packages / accounts.  A
+;;; machine instantiation inherits this and overrides every field
+;;; that is particular to that machine (host name, timezone, locale,
+;;; keyboard layout, bootloader, mapped devices, file systems,
+;;; swap, kernel arguments) with literal definitions in its own
+;;; file.  Shared policy -- desktop, hardening, containers, the
+;;; build mesh -- is added by pipeline transforms, never here.
+;;; The root file system and bootloader below are placeholders a
+;;; machine definition always replaces; they exist so this record
+;;; is a valid operating-system on its own (the tests use it).
 (define %bare-minimum-os
   (operating-system
     (host-name "guix")
@@ -56,17 +63,19 @@
         os
         transforms))
 
-;;; (form . TRANSFORMS) -> operating-system
+;;; (form BASE . TRANSFORMS) -> operating-system
 ;;;
-;;; Form a configuration: the bare minimum, transformed by each
-;;; function in order.  This is the whole "formed configuration"
-;;; idea in one definition.
+;;; Form a configuration: BASE -- a machine's own definition, from
+;;; its instantiation file -- transformed by each function in
+;;; order.  This is the whole "formed configuration" idea in one
+;;; definition.
 ;;;
-;;;   (form (set-host-name "desktop")
-;;;         (set-timezone "Australia/Adelaide")
-;;;         with-kde-desktop)
-(define (form . transforms)
-  (apply-transforms %bare-minimum-os transforms))
+;;;   (form %cyberia
+;;;         with-kde-desktop
+;;;         (with-hardened-base #:tier 'gaming
+;;;                             #:lan-subnet %lan-subnet))
+(define (form base . transforms)
+  (apply-transforms base transforms))
 
 ;;; (compose-transforms . TRANSFORMS) -> (operating-system -> operating-system)
 ;;;
@@ -80,7 +89,7 @@
 ;;;                         (with-kde)
 ;;;                         (with-sddm #:display-server "wayland"
 ;;;                                    #:theme "breeze")))
-;;;   (form with-kde-desktop (set-host-name "desktop"))
+;;;   (form %cyberia with-kde-desktop)
 (define (compose-transforms . transforms)
   (lambda (os)
     (apply-transforms os transforms)))

@@ -1,0 +1,72 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 1 — Class model: records and transform types
+
+class "operating-system\n(Guix record)" as OS {
+  host-name : string
+  timezone, locale : string
+  keyboard-layout
+  bootloader
+  kernel, initrd, firmware
+  file-systems : list
+  mapped-devices : list
+  swap-devices : list
+  users, groups : list
+  packages : list
+  services : list
+  privileged-programs : list
+  kernel-arguments : list
+}
+class "home-environment\n(Guix record)" as HOME {
+  packages : list
+  services : list
+}
+class "%bare-minimum-os\n(config core)" as BARE
+class "%bare-minimum-home\n(config home)" as BHOME
+class "Transform\noperating-system -> operating-system" as T {
+  set-* / use-* / with-* / without-*
+  add-service, add-packages, ...
+}
+class "Profile\n(compose-transforms ...)" as P {
+  with-kde-desktop
+  with-mate-desktop
+  with-hardened-base
+  with-build-mesh
+}
+class "Home transform\nhome-environment -> home-environment" as HT {
+  with-home-bash
+  with-home-dotfiles
+}
+class "Package rewriter\npackage -> package" as PR {
+  libressl-instead-of-openssl
+}
+class "Gexp builder" as GX {
+  peer-build-machine
+  -> gexp of build-machine
+}
+class "Machine instantiation\nconfig/systems/*.scm" as FORMED
+class "Home instantiation\nconfig/home/ajbeckett.scm" as FHOME
+
+BARE --|> OS : instance of
+BHOME --|> HOME : instance of
+P --|> T : is a
+T --> OS : takes and returns\n(inherit + changed fields)
+HT --> HOME : takes and returns
+FORMED --> BARE : inherits, overrides\nparticularities literally
+FORMED --> T : pipeline of
+FHOME --> BHOME : form-home applies
+FHOME --> HT : pipeline of
+PR ..> T : used by\nwith-libressl-tools
+GX ..> T : consumed by\nwith-build-offloading
+note bottom of T
+  Every transform returns a NEW record built with
+  (operating-system (inherit os) ...). Nothing is
+  mutated; order in the pipeline is the semantics.
+end note
+@enduml

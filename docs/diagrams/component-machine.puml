@@ -1,0 +1,38 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+skinparam componentStyle rectangle
+title Figure 7 — Component: inside one machine
+
+package "One machine (one operating-system record)" {
+  component "Kernel + initrd + firmware\nlinux-libre or nonguix linux" as KERN
+  component "Storage (literal, per machine)\nLUKS2 -> btrfs @ @gnu @home @var\nswap: LVM / zram / none" as STOR
+  component "Shepherd services\n%desktop-services base" as SHEP
+  component "Desktop\nPlasma Wayland or MATE X11\nSDDM greeter" as DESK
+  component "Security baseline\nOpenDoas, nftables, Fail2Ban\nkey-only SSH, sysctl, LibreSSL tools" as SEC
+  component "Containers\nrootless Podman + iptables\nDistrobox, Flatpak" as CONT
+  component "Build mesh\nbuild-machines, guix-publish\npeer substitute URLs/keys" as MESH
+  component "Global profile\nLibrewolf, Emacs, dev tools\nLaTeX, Arduino, Steam/GPU" as PROF
+  component "User ajbeckett\ngroups: wheel netdev audio\nvideo render dialout cgroup (+lp)" as USER
+}
+component "Guix Home\nbash + files/ dotfiles" as HOME
+
+STOR --> KERN : root + store mounted in initrd
+KERN --> SHEP
+SHEP --> DESK
+SHEP --> SEC
+SHEP --> CONT
+SHEP --> MESH
+PROF --> USER
+HOME --> USER : deployed into $HOME
+note bottom of SEC
+  Identical on dev and gaming tiers except the
+  sysctl set (io_uring). The firewall is the only
+  inbound opening: SSH, plus publish :8181 LAN-only.
+end note
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 6 — Sequence: boot, LUKS to login
+
+actor User
+participant "GRUB (EFI,\nunencrypted ESP)" as GRUB
+participant "initrd" as INIT
+participant "LUKS2 volume\ncryptroot" as LUKS
+participant "btrfs subvolumes\n@ @gnu @home @var" as BTR
+participant "Shepherd\n(services)" as SHEP
+participant "SDDM" as SDDM
+
+GRUB -> User : passphrase prompt\n(kernel+initrd live in /gnu, encrypted)
+User -> GRUB : LUKS passphrase (once)
+GRUB -> LUKS : cryptomount (PBKDF2 keyslot)
+GRUB -> INIT : kernel + initrd from /gnu,\nmaster key passed to initrd
+INIT -> LUKS : open with volume key\n(no second prompt)
+INIT -> BTR : mount @ as /, @gnu as /gnu\n(needed-for-boot)
+INIT -> SHEP : switch root, start Shepherd
+SHEP -> SHEP : guix-daemon, NetworkManager,\nSSH, nftables, Fail2Ban, publish
+SHEP -> SDDM : graphical login\n(Wayland/Breeze or X11/maldives)
+SDDM -> User : login prompt
+note over INIT, BTR
+  Laptops: LVM inside the one LUKS2 volume gives
+  vg0-root + vg0-swap from the same unlock;
+  resume= points the kernel at vg0-swap for
+  hibernation. Resume is the fiddliest
+  unverified path in the project.
+end note
+@enduml

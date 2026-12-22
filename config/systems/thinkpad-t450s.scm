@@ -1,34 +1,33 @@
-;;; config/systems/thinkpad-t450s.scm --- FORMED: Lenovo ThinkPad T450s
+;;; config/systems/thinkpad-t450s.scm --- INSTANTIATION: ThinkPad T450s
 ;;;
-;;; MATE, laptop, light.  Intel HD 5500 graphics, Intel Wi-Fi.
-;;; linux-libre kernel, plus iwlwifi firmware for Wi-Fi (non-free,
-;;; see the Wi-Fi note below).  Encrypted root and encrypted swap,
-;;; with hibernation.
+;;; Lenovo ThinkPad T450s.  MATE, laptop, light.  Intel HD 5500
+;;; graphics, Intel Wi-Fi.  Non-libre kernel + linux-firmware:
+;;; Intel Wi-Fi/Bluetooth firmware cannot load on linux-libre
+;;; at all (deblobbed; see use-iwlwifi-firmware-only), and
+;;; Wi-Fi is wanted on this laptop.  Non-free, in the open.
+;;; Encrypted root and swap under one passphrase, hibernation.
+;;;
+;;; This file is the machine: its particularities -- host name,
+;;; storage, bootloader, resume device -- are defined literally
+;;; below as %thinkpad-t450s, then passed through the pipeline
+;;; of shared transforms in the same file.  Guix builds it:
 ;;;
 ;;;   guix system -L . build config/systems/thinkpad-t450s.scm
 ;;;   guix system -L . vm config/systems/thinkpad-t450s.scm
 ;;;   doas guix system -L . reconfigure config/systems/thinkpad-t450s.scm
 ;;;
-;;; CHANGE-ME (disks): the disk setup is yours to fill in -- the
-;;; root file system must be labelled "guix-root" and the EFI
-;;; partition "EFI" as written, or change the labels in the
-;;; transforms; and the LUKS UUIDs in (with-luks-root) and
-;;; (with-encrypted-swap) must be replaced with the real ones
-;;; from `cryptsetup luksUUID`.  If this T450s is BIOS-only, swap
-;;; use-efi-bootloader for (use-bios-bootloader "/dev/sda") and
-;;; drop the EFI file system.
-
-;; Host name and user name are variables, on purpose: change
-;; them here and the whole pipeline follows.  They are never
-;; hardcoded anywhere else in this file.
-(define %host-name "thinkpad-t450s")
-(define %user-name "ajbeckett")
+;;; CHANGE-ME (disks): %luks-uuid below must be replaced with the
+;;; real one from `cryptsetup luksUUID /dev/<partition>`, the
+;;; EFI partition must be labelled "EFI" (or change the label
+;;; below), and the volume must be formatted LUKS2 with PBKDF2
+;;; (see (config storage)).  If this T450s is BIOS-only, replace
+;;; grub-efi-bootloader with grub-bootloader targeting the disk
+;;; (e.g. "/dev/sda") and drop the EFI file system.
 
 (use-modules (gnu)
              (gnu packages)
+             (gnu system file-systems)
              (config core)
-             (config identity)
-             (config boot)
              (config users)
              (config packages)
              (config desktop)
@@ -39,49 +38,143 @@
              (config gpu)
              (config nonguix))
 
-(form
- ;; --- identity ------------------------------------------------------
- (set-host-name %host-name)
- (set-timezone "Australia/Adelaide")
- (set-locale "en_AU.utf8")
- (set-keyboard-layout "us")
+;; This machine's LAN, stated here because the firewall and
+;; Fail2Ban rules are facts about its network, not library
+;; defaults.  CHANGE-ME if the LAN is renumbered.
+(define %lan-subnet "192.168.20.0/24")
 
- ;; --- disk / boot ----------------------------------------------------
- ;; UEFI.  See the CHANGE-ME note at the top for BIOS.
- (use-efi-bootloader "/boot/efi")
- (set-root-file-system (file-system-label "guix-root"))
- (add-file-system (file-system
-                   (device (file-system-label "EFI"))
-                   (mount-point "/boot/efi")
-                   (type "vfat")))
+;;; --- this machine, literally -------------------------------------
+;;;
+;;; One LUKS2 volume with LVM inside it: root and swap are
+;;; logical volumes, so one passphrase unlocks both (see
+;;; (config storage) for the mechanism and the LUKS2/PBKDF2
+;;; format command).  Swap is at least RAM-sized, for
+;;; hibernation; resume= below names the swap logical volume.
+;;; Test resume on the real machine before relying on it.
 
- ;; --- encryption ------------------------------------------------------
- ;; Root in LUKS (cryptroot).  The label above is the btrfs pool
- ;; inside the LUKS volume; the LUKS partition itself is found
- ;; by UUID -- CHANGE-ME: replace the placeholder with the real
- ;; `cryptsetup luksUUID` output.  Must come after
- ;; (set-root-file-system ...).
- (with-luks-root)
+;; CHANGE-ME: `cryptsetup luksUUID` on the real partition.
+;; The all-zeroes placeholder fails loudly instead of silently
+;; encrypting the wrong disk.
+(define %luks-uuid "00000000-0000-0000-0000-000000000000")
 
- ;; --- btrfs layout ------------------------------------------------------
- ;; Root is btrfs, split into subvolumes: @ -> /, @gnu -> /gnu,
- ;; @home -> /home, @var -> /var, @snapshots -> /.snapshots.
- ;; The subvolumes must exist on the disk before the first
- ;; reconfigure -- see (config storage) for the
- ;; install-time commands.  /gnu is separate so snapshots of @
- ;; never drag the store along.
- (with-btrfs-layout)
+(define %mapped-devices
+  (single-password-luks-lvm #:luks-uuid %luks-uuid))
 
- ;; --- Wi-Fi -----------------------------------------------------------
- ;; The T450s Wi-Fi (Intel) needs non-free iwlwifi firmware, which
- ;; linux-libre does not ship.  Wi-Fi is wanted on this laptop, so
- ;; this is enabled: only the iwlwifi firmware is added, not the
- ;; whole linux-firmware set and not the non-free kernel -- the
- ;; kernel stays linux-libre.  That needs the nonguix channel
- ;; (channels.scm).  If you ever want this laptop fully FOSS
- ;; again, delete this line and use Ethernet, or a USB Wi-Fi
- ;; adapter with free firmware (ath9k).
- (use-iwlwifi-firmware-only)
+(define %thinkpad-t450s
+  (operating-system
+    (inherit %bare-minimum-os)
+    (host-name "thinkpad-t450s")
+    (timezone "Australia/Adelaide")
+    (locale "en_AU.utf8")
+    (keyboard-layout (keyboard-layout "us"))
+    (bootloader (bootloader-configuration
+                 (bootloader grub-efi-bootloader)
+                 (targets '("/boot/efi"))))
+    (kernel-arguments
+     (cons "resume=/dev/mapper/vg0-swap"
+           %default-kernel-arguments))
+    (mapped-devices %mapped-devices)
+    (swap-devices
+     (list (swap-space
+            (target "/dev/mapper/vg0-swap")
+            (dependencies %mapped-devices))))
+    (file-systems
+     (append
+      (list
+       ;; btrfs subvolumes on /dev/mapper/vg0-root: @ -> /,
+       ;; @gnu -> /gnu (the store, separate so snapshots of @
+       ;; never drag it along, and needed-for-boot? so the
+       ;; initrd mounts it), @home -> /home, @var -> /var,
+       ;; @snapshots -> /.snapshots.  The subvolumes must exist
+       ;; before the first reconfigure -- Guix will not create
+       ;; them.  At install time, after unlocking/formatting:
+       ;;   mount /dev/mapper/vg0-root /mnt
+       ;;   btrfs subvolume create /mnt/@
+       ;;   btrfs subvolume create /mnt/@gnu
+       ;;   btrfs subvolume create /mnt/@home
+       ;;   btrfs subvolume create /mnt/@var
+       ;;   btrfs subvolume create /mnt/@snapshots
+       ;;   umount /mnt
+       ;; compress=zstd in options; no-atime in flags, where
+       ;; the Manual (File Systems) puts file-system-
+       ;; independent mount options.  check? off: btrfs check
+       ;; is an offline tool, not a boot-time fsck.
+       (file-system
+         (device "/dev/mapper/vg0-root")
+         (mount-point "/")
+         (type "btrfs")
+         (options "subvol=@,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #t)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies %mapped-devices))
+       (file-system
+         (device "/dev/mapper/vg0-root")
+         (mount-point "/gnu")
+         (type "btrfs")
+         (options "subvol=@gnu,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #t)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies %mapped-devices))
+       (file-system
+         (device "/dev/mapper/vg0-root")
+         (mount-point "/home")
+         (type "btrfs")
+         (options "subvol=@home,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #f)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies %mapped-devices))
+       (file-system
+         (device "/dev/mapper/vg0-root")
+         (mount-point "/var")
+         (type "btrfs")
+         (options "subvol=@var,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #f)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies %mapped-devices))
+       (file-system
+         (device "/dev/mapper/vg0-root")
+         (mount-point "/.snapshots")
+         (type "btrfs")
+         (options "subvol=@snapshots,compress=zstd")
+         (flags '(no-atime))
+         (needed-for-boot? #f)
+         (create-mount-point? #t)
+         (check? #f)
+         (dependencies %mapped-devices))
+       ;; The EFI system partition stays unencrypted, as it
+       ;; must: GRUB needs to read it before anything is
+       ;; unlocked.
+       (file-system
+         (device (file-system-label "EFI"))
+         (mount-point "/boot/efi")
+         (type "vfat")))
+      %base-file-systems))))
+
+;;; --- the pipeline --------------------------------------------------
+;;;
+;;; %thinkpad-t450s, transformed by shared policy, in explicit order.
+;;; The desktop profile comes first among service-adding
+;;; transforms: it replaces the service list wholesale.
+
+(form %thinkpad-t450s
+ ;; --- kernel + firmware ---------------------------------------------
+ ;; Intel Wi-Fi and Bluetooth need non-free firmware AND a
+ ;; kernel that will load it: linux-libre is deblobbed and
+ ;; will not, however the firmware files are provided
+ ;; (verified 2026-12-20; the earlier iwlwifi-only design
+ ;; could never have worked).  Wi-Fi is wanted here, so this
+ ;; machine takes the nonguix kernel + linux-firmware like
+ ;; the others.  Fully FOSS would mean Ethernet or an ath9k
+ ;; USB adapter and no Bluetooth firmware.
+ (use-nonguix-kernel)
 
  ;; --- desktop ---------------------------------------------------------
  ;; MATE: light, X11, good on a 2015 laptop.
@@ -100,27 +193,20 @@
  ;; --- Bluetooth, hardened ----------------------------------------------
  ;; Wanted on this laptop, but locked down as far as BlueZ
  ;; allows: the adapter stays off at boot, and the machine never
- ;; sits discoverable or pairable on its own.  The "lp" group
- ;; below is what lets the user reach BlueZ over D-Bus.
+ ;; sits discoverable or pairable on its own.  The user's "lp"
+ ;; group ((config users)) is what lets it reach BlueZ over
+ ;; D-Bus.
  (with-hardened-bluetooth)
 
- ;; --- swap + hibernation ------------------------------------------------
- ;; Encrypted swap (cryptswap), big enough to hibernate into --
- ;; at least as large as RAM -- plus the kernel resume= argument.
- ;; CHANGE-ME: replace the placeholder UUID in
- ;; (with-encrypted-swap) with the real `cryptsetup luksUUID`.
- ;; Test resume on the real machine before relying on it; see
- ;; (config storage) for why this is the fiddliest part
- ;; of the whole project.
- (with-encrypted-swap)
- (with-hibernate)
-
  ;; --- security ---------------------------------------------------------
- ;; Full hardened base, plus hardened SSH (key-only -- the key
- ;; is in (config users), wired in below).
- ;; The firewall already allows inbound SSH.
+ ;; Hardened base (dev tier).  As secure as is reasonable
+ ;; without sacrificing usability; io_uring disabled.
+ ;; SSH is included, hardened and key-only -- the key is
+ ;; %ajbeckett-ssh-key in (config users).  The firewall opens
+ ;; SSH and, LAN-only, the substitute-publish port.
  (with-hardened-base #:tier 'dev
-                      #:extra-tcp-ports (list %publish-port))
+                     #:lan-subnet %lan-subnet
+                     #:extra-tcp-ports (list %publish-port))
  (with-hardened-ssh
   #:authorized-keys (list (list %user-name %ajbeckett-ssh-key)))
 
@@ -159,18 +245,14 @@
                     "CHANGE-ME-alienware-r15-signing-key.pub-contents"
                     "CHANGE-ME-nvidia-crt-signing-key.pub-contents"))
 
- ;; --- users -------------------------------------------------------------
- (add-user (make-user %user-name
-                      #:supplementary-groups
-                      '("wheel" "netdev" "audio" "video"
-                        "dialout" "cgroup" "lp")))
-
- ;; --- containers ---------------------------------------------------------
- ;; Rootless Podman (Distrobox runs on top of it), plus Flatpak
- ;; and Distrobox themselves.  Flatpak still needs its remote,
- ;; once, after first login:
+ ;; --- user + containers --------------------------------------------------
+ ;; The user, identical on every machine ((config users)).
+ ;; Rootless Podman for that user (Distrobox runs on top of
+ ;; it), plus Flatpak and Distrobox packages below.  Flatpak
+ ;; still needs its remote, once, after first login:
  ;;   flatpak remote-add --user --if-not-exists flathub \
  ;;     https://dl.flathub.org/repo/flathub.flatpakrepo
+ (add-user %ajbeckett)
  (with-podman #:user %user-name)
 
  ;; --- globally-installed packages ----------------------------------------
@@ -184,4 +266,5 @@
  (add-packages (specification->package "emacs")
                (specification->package "librewolf")
                (specification->package "flatpak")
-               (specification->package "distrobox")))
+               (specification->package "distrobox"))
+)

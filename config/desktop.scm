@@ -124,8 +124,13 @@ not the desktop profile brought one.  For the laptops, which
 need Bluetooth, but as locked down as BlueZ allows:
   - the adapter is NOT powered on at boot (auto-enable? #f) --
     turn it on only when you are about to pair something;
-  - discoverable-timeout 0 and pairable-timeout 0 -- the machine
-    never sits discoverable or pairable on its own;
+  - discoverable-timeout 60 and pairable-timeout 60 -- a mode
+    once entered ends after a minute.  (0 would mean forever:
+    BlueZ org.bluez.Adapter(5) -- "a value of zero means the
+    timeout is disabled".  An earlier version set 0 believing
+    it meant never; it meant the opposite.)  Timeouts bound a
+    mode, they do not prevent entering it; auto-enable? #f is
+    what keeps the adapter off until wanted;
   - always-pairable? #f -- pairing only with an agent running;
   - privacy 'network/on -- only accept advertising from peers
     using private addresses.
@@ -138,23 +143,27 @@ the \"lp\" group to reach BlueZ over D-Bus -- see
     (service bluetooth-service-type
              (bluetooth-configuration
               (auto-enable? #f)
-              (discoverable-timeout 0)
+              (discoverable-timeout 60)
               (always-pairable? #f)
-              (pairable-timeout 0)
+              (pairable-timeout 60)
               (privacy 'network/on))))))
 
-(define (with-crt-monitor)
+(define* (with-crt-monitor #:key output horiz-sync vert-refresh
+                           modeline mode-name)
   "Return a transform configuring X for a CRT monitor.
-Adds a 1024x768 @ 85 Hz modeline with conservative sync
-ranges (HorizSync 30-95 kHz, VertRefresh 50-160 Hz) to
-SDDM's X configuration.  This is X11 only: a CRT cannot do
-Wayland, and the modeline is a starting point, not a
-measured value for your tube.
-CHANGE-ME: check your monitor's manual for its real HorizSync /
-VertRefresh ranges and its preferred resolution, and adjust the
-Modeline before you trust this on real hardware.  Wrong sync
-ranges can stop X starting, and on a very old tube are not
-something to guess at.
+HORIZ-SYNC and VERT-REFRESH are the monitor's sync ranges as
+Xorg strings (e.g. \"30.0 - 95.0\", \"50.0 - 160.0\"),
+MODELINE is the full Modeline body after the mode name,
+MODE-NAME is that name (e.g. \"1024x768_85.00\"), and OUTPUT
+is the RandR output name the monitor is attached to (check
+`xrandr', e.g. \"DVI-I-1\") -- the Monitor section is named
+after it, which is how Xorg binds a Monitor section to an
+output.  All five
+are required and explicit: they are facts about one tube, so
+the machine instantiation states them -- a library default
+modeline is how a wrong sync range reaches real hardware.
+Check the monitor's manual before trusting any values.
+This is X11 only: a CRT cannot do Wayland.
 
 Mechanism, verified against Guix's gnu/services/xorg.scm
 (2026-12-13): set-xorg-configuration adds an extension
@@ -167,6 +176,11 @@ this composes with the NVIDIA extension from
 (with-xlibre)'s server swap, in any pipeline order, as long
 as SDDM itself is already there (apply after the desktop
 profile).
+
+No Screen section is emitted: Guix generates its own
+Device/Screen sections from the drivers list, and a second
+Screen risks a duplicate identifier.  The Monitor section
+alone, named after the output, is the binding mechanism.
 
 Two fields are set to '() on purpose: a fresh
 xorg-configuration defaults modules to %default-xorg-modules
@@ -184,38 +198,37 @@ it is not exported.  The extension route needs no accessor.)"
      (modules '())
      (fonts '())
      (extra-config
-      '("Section \"Monitor\""
-        "  Identifier \"CRT\""
-        "  HorizSync 30.0 - 95.0"
-        "  VertRefresh 50.0 - 160.0"
-        "  Modeline \"1024x768_85.00\" 94.50 1024 1072 1168 1376 768 769 772 808 +hsync +vsync"
-        "  Option \"PreferredMode\" \"1024x768_85.00\""
-        "EndSection"
-        ""
-        "Section \"Screen\""
-        "  Identifier \"Screen0\""
-        "  Monitor \"CRT\""
-        "  DefaultDepth 24"
-        "  SubSection \"Display\""
-        "    Depth 24"
-        "    Modes \"1024x768_85.00\""
-        "  EndSubSection"
-        "EndSection")))
+      (list "Section \"Monitor\""
+            (string-append "  Identifier \"" output "\"")
+            (string-append "  HorizSync " horiz-sync)
+            (string-append "  VertRefresh " vert-refresh)
+            (string-append "  Modeline \"" mode-name "\" "
+                           modeline)
+            (string-append "  Option \"PreferredMode\" \""
+                           mode-name "\"")
+            "  Option \"DPMS\" \"true\""
+            "EndSection")))
     sddm-service-type)))
 
-;;; A KDE desktop, as one function: %desktop-services, GDM removed,
-;;; Plasma + SDDM on Wayland with the Breeze theme.  No SSH here
+;;; A KDE desktop, as one function: %desktop-services, the login
+;;; manager it ships removed (GDM on x86_64, SDDM on some other
+;;; architectures -- remove both, Guix's own plasma template does
+;;; the same), Plasma + SDDM with a Wayland greeter and the
+;;; Breeze theme.  The greeter being Wayland does not select the
+;;; session: pick "Plasma (Wayland)" at first login.  No SSH here
 ;;; -- add (with-hardened-ssh) explicitly in the formed config;
 ;;; every machine in this project runs it.
 (define with-kde-desktop
   (compose-transforms (use-desktop-services)
                       (remove-service gdm-service-type)
+                      (remove-service sddm-service-type)
                       (with-kde)
                       (with-sddm #:display-server "wayland"
                                  #:theme "breeze")))
 
-;;; A MATE desktop, as one function: %desktop-services, GDM
-;;; removed, MATE + SDDM on X11.  SDDM is the login manager on
+;;; A MATE desktop, as one function: %desktop-services, its
+;;; login manager removed (GDM or SDDM, see above), MATE + SDDM
+;;; on X11.  SDDM is the login manager on
 ;;; every machine in this project (Anthony, 2026-12-12) -- the
 ;;; MATE machines included, which also sidesteps nonguix's
 ;;; warning about GDM with the proprietary NVIDIA driver on the
@@ -223,6 +236,7 @@ it is not exported.  The extension route needs no accessor.)"
 (define with-mate-desktop
   (compose-transforms (use-desktop-services)
                       (remove-service gdm-service-type)
+                      (remove-service sddm-service-type)
                       (with-mate)
                       (with-sddm)))
 
@@ -245,7 +259,7 @@ it is not exported.  The extension route needs no accessor.)"
 ;;; monitor/GPU chain honours DPMS.  Keep brightness/contrast
 ;;; moderate; no software undoes existing wear.  Panel
 ;;; autohide (MATE settings) stops the panel/clock wearing a
-;;; stripe; that is per-user, so it lives in Guix Home
+;;; stripe; that is a user setting, so it lives in Guix Home
 ;;; dotfiles, not here.
 
 (define* (with-crt-burn-in-protection #:key (blank-minutes 5)
@@ -282,7 +296,7 @@ only -- this is X11 configuration."
         (cons (string-append "consoleblank="
                              (number->string
                               (* 60 blank-minutes)))
-              (operating-system-kernel-arguments os)))
+              (operating-system-user-kernel-arguments os)))
        (packages
         (cons (specification->package "xscreensaver")
               (operating-system-packages os)))))))

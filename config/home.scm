@@ -71,11 +71,16 @@ each function in order.  The home equivalent of (form ...)."
                         (home-environment-packages home))))))
 
 (define (add-home-service service)
-  "Return a transform adding SERVICE to the home environment."
+  "Return a transform adding SERVICE to the home environment.
+Uses home-environment-user-services, not
+home-environment-services: the latter appends Guix's essential
+home services, and storing that back duplicates them (the
+same trap as operating-system-services; see (config
+services))."
   (lambda (home)
     (home-environment (inherit home)
       (services (cons service
-                      (home-environment-services home))))))
+                      (home-environment-user-services home))))))
 
 (define (with-home-bash)
   "Return a transform managing bash through Guix Home, with
@@ -88,8 +93,7 @@ sourcing them by hand."
              (guix-defaults? #t)))))
 
 (define* (with-home-dotfiles #:key
-                              (source-directory
-                               "/home/ajbeckett/Projects/Guix")
+source-directory
                               (directory "files")
                               (layout 'plain))
   "Return a transform deploying the dotfiles in DIRECTORY,
@@ -104,11 +108,13 @@ $HOME; the rest of Guix's default exclusions are kept.
 Drop a file in files/, run `guix home reconfigure`, and it
 appears in $HOME; Guix Home backs up anything already there
 that would clash."
+  (unless source-directory
+    (error "with-home-dotfiles: #:source-directory is required"))
   (add-home-service
    (service home-dotfiles-service-type
             (home-dotfiles-configuration
              (source-directory source-directory)
              (directories (list directory))
              (layout layout)
-             (excluded '(".*~" ".*\\.swp" "\\.git"
+             (excluded '(".*~" ".*\\.swp" "/\\.git/.*"
                          "\\.gitignore" "README\\.org"))))))

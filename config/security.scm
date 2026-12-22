@@ -16,11 +16,15 @@
 ;;;    tools (git, curl, wget) via package-input-rewriting -- the
 ;;;    exact mechanism the Guix manual itself documents.
 ;;;  * OpenDoas: the Guix 1.5.0 manual has no opendoas service
-;;;    at all (checked 2026-12-13 -- zero matches for "doas").
-;;;    So with-opendoas below is ours: an /etc/doas.conf via
-;;;    etc-service-type, the opendoas package in the profile,
-;;;    and a setuid privileged-program for the doas binary.
-;;;    If a future Guix ships an official service, prefer it.
+;;;    at all (checked 2026-12-13 -- zero matches for "doas");
+;;;    the devel manual does (opendoas-service-type, merged
+;;;    2026-10, default rule exactly "permit :wheel").  Until
+;;;    the Guix version on the machines is known to have it,
+;;;    with-opendoas below is ours and works either way: an
+;;;    /etc/doas.conf via etc-service-type, the opendoas
+;;;    package in the profile, and a setuid privileged-program
+;;;    for the doas binary.  Switch to the official service
+;;;    once every machine's Guix is new enough.
 ;;;  * Nothing here is a substitute for full-disk encryption or
 ;;;    for keeping the system updated.  Those are separate
 ;;;    decisions, in DOCUMENTATION.org.
@@ -98,10 +102,18 @@
 ;;; (libressl-instead-of-openssl PACKAGE) -> PACKAGE
 ;;; A package variant with openssl replaced by libressl, everywhere
 ;;; in that package's graph.  This is Guix's own documented example
-;;; (package-input-rewriting), applied to one package at a time.
+;;; (Manual, Defining Packages: package-input-rewriting/spec),
+;;; applied to one package at a time.  The /spec variant matches
+;;; by name, so any package called "openssl" in the graph is
+;;; replaced; the identity variant would silently no-op on a
+;;; versioned OpenSSL variant.  A tool with no OpenSSL at all
+;;; (GnuTLS-built) still passes through unchanged -- whether
+;;; git/curl/wget actually link LibreSSL after this is a
+;;; first-build check (ldd), not a claim made here.
 
 (define libressl-instead-of-openssl
-  (package-input-rewriting `((,openssl . ,libressl))))
+  (package-input-rewriting/spec
+   `(("openssl" . ,(lambda (_) libressl)))))
 
 (define (with-libressl-tools)
   "Return a transform adding LibreSSL-built git, curl and wget to
@@ -204,7 +216,7 @@ package list from (delq sudo %base-packages) instead of
               "init_on_alloc=1"
               "init_on_free=1"
               "vsyscall=none"
-              (operating-system-kernel-arguments os))))))
+              (operating-system-user-kernel-arguments os))))))
 
 ;;; --- sysctl ------------------------------------------------------------
 ;;;
@@ -233,8 +245,9 @@ one.  With #:gaming? #t, the io_uring sysctl is left out."
 ;;; so the rule is right on all four -- if a machine ever stops
 ;;; running SSH, delete the "tcp dport ssh accept" line there.
 
-(define* (with-firewall #:key (extra-tcp-ports '())
-                        (lan-subnet "192.168.20.0/24")
+(define* (with-firewall #:key lan-subnet
+                        (extra-tcp-ports '())
+                        (ssh-port 22)
                         (log-drops? #t))
   "Return a transform adding an nftables firewall: drop inbound
 by default, allow loopback, established/related, ICMP, and SSH.
@@ -242,8 +255,10 @@ EXTRA-TCP-PORTS is a list of additional inbound TCP ports,
 each accepted only from LAN-SUBNET -- the substitute-publish
 port (config builds) is the intended use, and LAN-only is
 the point: a publish service reachable from the internet
-serves your store to the world.  Set LAN-SUBNET to your real
-LAN; the default is this project's.  LOG-DROPS? rate-limits
+serves your store to the world.  LAN-SUBNET is required and
+explicit: it is a fact about the machine's network, so the
+machine instantiation states it.  SSH-PORT must match
+(with-hardened-ssh #:port ...) if that is ever changed.  LOG-DROPS? rate-limits
 a kernel log line for dropped inbound packets, so a port
 scan is visible in the journal afterwards (pentest finding,
 2026-12-14: the scan was only visible because services
@@ -263,7 +278,7 @@ logged; the firewall itself said nothing)."
                 "    iifname \"lo\" accept\n"
                 "    ip protocol icmp accept\n"
                 "    ip6 nexthdr icmpv6 accept\n"
-                "    tcp dport ssh accept\n"
+                (string-append "    tcp dport " (number->string ssh-port) " accept\n")
                 (apply string-append
                        (map (lambda (port)
                               (string-append
@@ -304,6 +319,8 @@ over SSH at all."
              (port-number port)
              (authorized-keys authorized-keys)
              (password-authentication? #f)
+             (challenge-response-authentication? #f)
+             (public-key-authentication? #t)
              (permit-root-login #f)
              (allow-empty-passwords? #f)
              (x11-forwarding? #f)
@@ -321,10 +338,16 @@ over SSH at all."
 ;;; LAN sources are ignored: locking yourself out of your own
 ;;; machines for a typo'd key helps nobody.
 
-(define* (with-fail2ban #:key (lan-subnet "192.168.20.0/24"))
+(define* (with-fail2ban #:key lan-subnet)
   "Return a transform adding Fail2Ban with an sshd jail:
 5 failures in 10 minutes bans the source for an hour,
-except sources on LAN-SUBNET."
+except sources on LAN-SUBNET.  Honest limit: the jail's
+ban action and log path are Guix/package defaults (Manual,
+Fail2Ban: action and log-path default to the package's
+jail.conf), not pinned here -- whether a ban lands in
+nftables and which log is watched must be verified on the
+machine (fail2ban-client status sshd; nft list ruleset)
+before this is trusted to ban anything."
   (add-service
    (service fail2ban-service-type
             (fail2ban-configuration
@@ -349,14 +372,14 @@ except sources on LAN-SUBNET."
 ;;; silently drops the firewall or fail2ban on gaming machines
 ;;; would be a hole with a name.  Add tier differences here,
 ;;; explicitly, as they are decided.
-(define* (with-hardened-base #:key (tier 'dev) (gaming? #f)
+(define* (with-hardened-base #:key lan-subnet (tier 'dev)
                              (extra-tcp-ports '()))
   (compose-transforms (with-opendoas)
                       (without-sudo)
                       (with-hardened-kernel-arguments)
                       (with-hardened-sysctl
-                       #:gaming? (or gaming? (eq? tier 'gaming)))
-                      (with-firewall
-                       #:extra-tcp-ports extra-tcp-ports)
-                      (with-fail2ban)
+                       #:gaming? (eq? tier 'gaming))
+                      (with-firewall #:lan-subnet lan-subnet
+                                     #:extra-tcp-ports extra-tcp-ports)
+                      (with-fail2ban #:lan-subnet lan-subnet)
                       (with-libressl-tools)))

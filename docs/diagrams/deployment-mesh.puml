@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam ArrowColor black
+skinparam BorderColor black
+title Figure 4 — Deployment: four machines, full build mesh
+
+node "cyberia\nRyzen 3700X, Radeon\nKDE Wayland, gaming tier" as CYB {
+  component "guix-daemon\noffload + publish :8181" as CYBD
+  component "Steam, ROCm" as CYBA
+}
+node "alienware-r15\nAlienware 15 R1, NVIDIA\nKDE Wayland, gaming tier" as ALI {
+  component "guix-daemon\noffload + publish :8181" as ALID
+  component "Steam, CUDA" as ALIA
+}
+node "thinkpad-t450s\nThinkPad T450s, Intel\nMATE X11, dev tier" as THK {
+  component "guix-daemon\noffload + publish :8181" as THKD
+}
+node "nvidia-crt\nGTX 1060 + Trinitron CRT\nMATE X11, dev tier" as CRT {
+  component "guix-daemon\noffload + publish :8181" as CRTD
+  component "CUDA" as CRTA
+}
+cloud "LAN 192.168.20.0/24\nnftables: SSH open,\n:8181 LAN-only" as LAN
+cloud "Official substitute\nservers (fallback)" as OFF
+
+CYBD -- LAN
+ALID -- LAN
+THKD -- LAN
+CRTD -- LAN
+LAN .. OFF : fetch fallback
+note bottom
+  Every machine offloads builds to the other three
+  (SSH, /root/.ssh/guix-offload), publishes its store
+  (guix-publish :8181), and fetches peer substitutes
+  first (peers' signing keys authorized in config).
+  Speeds: cyberia 4.0/4, alienware-r15 2.0/2,
+  thinkpad-t450s and nvidia-crt 1.0/1.
+end note
+@enduml

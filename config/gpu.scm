@@ -5,7 +5,7 @@
 ;;; ROCm is free software and is in Guix proper: the HIP/ROCm
 ;;; stack (40+ packages, ROCm 7.1.1) was absorbed from the
 ;;; Guix-HPC channel, with a --amd-gpu package transformation
-;;; for targeting a specific GPU architecture (Manual §9.1,
+;;; for targeting a specific GPU architecture (Manual §9.1.2,
 ;;; "--amd-gpu=targets").  No extra channel.  The kernel side
 ;;; is amdgpu + its firmware, which this project already gets
 ;;; from (use-nonguix-kernel) on the Ryzen machine.
@@ -39,7 +39,7 @@
 ;;; GPU target identifiers: run
 ;;;   guix shell rocminfo -- rocm_agent_enumerator
 ;;; on the Ryzen machine to get its gfxNNNN identifier
-;;; (Manual §9.1), then build project packages with
+;;; (Manual §9.1.2), then build project packages with
 ;;; --amd-gpu=<id>.  Packages built without it use Guix's
 ;;; default target set, which may not include a consumer
 ;;; Radeon -- that is the first thing to check if a ROCm
@@ -62,7 +62,7 @@ enumeration), the HIP compiler toolchain, MIOpen (deep
 learning primitives), and the rocBLAS/rocFFT/rocRAND math
 libraries computer-vision and AI frameworks link against.
 All from Guix proper; no channel beyond the default.
-The user needs the \\\"render\\\" group for /dev/dri/renderD*
+The user needs the \"render\" group for /dev/dri/renderD*
 -- (config users) adds it by default.  Apply on the Ryzen
 machine, after (use-nonguix-kernel): ROCm needs the amdgpu
 firmware that transform provides."
