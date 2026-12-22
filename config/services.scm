@@ -28,11 +28,18 @@
       (services (cons service
                       (operating-system-user-services os))))))
 
-(define (add-services . services)
-  "Return a transform adding each of SERVICES, in order."
+(define (add-services . new-services)
+  "Return a transform adding each of NEW-SERVICES, in order.
+The parameter is not called SERVICES on purpose: SERVICES is
+the name of a thunked operating-system field, and on Anthony's
+Guix (newer than 1.5.0) a parameter of that name inside the
+thunked field value resolved to the inherited field value
+instead -- append produced %base-services twice and dropped
+the arguments (T450s make check, 2026-12-22).  add-service,
+whose parameter is SERVICE, was unaffected."
   (lambda (os)
     (operating-system (inherit os)
-      (services (append services
+      (services (append new-services
                         (operating-system-user-services os))))))
 
 (define (remove-service service-type)

@@ -593,16 +593,16 @@ Return a transform adding one service to the operating-system.
 ** ~add-services~ --- (config services)
 Return a transform adding each of several services, in order.
 #+BEGIN_SRC scheme
-(define (add-services . services)
+(define (add-services . new-services)
   ...)
-;; services: variadic, zero or more service records
+;; new-services: variadic, zero or more service records
 #+END_SRC
 *Purpose.* ~add-services~ is the batch form of ~add-service~, for a caller that has a group of services belonging together and wants them installed by one transform rather than a composition of single additions. It is exported for completeness and symmetry with ~add-packages~; in the current codebase no profile or machine instantiation calls it, the profiles preferring explicit ~add-service~ lines inside ~compose-transforms~ where each service can carry its own comment.
 *Parameters.*
 | Parameter | Type | Default | Meaning |
 |-----------+------+---------+---------|
-| ~services~ | variadic: zero or more service records | none | Services to add, in argument order. |
-*Effect.* The returned transform rebuilds the record by inheritance with ~services~ set to ~(append services (operating-system-user-services os))~ --- the user-services accessor, for the essential-services reason given under ~add-service~: ~operating-system-services~ would duplicate Guix's essential services into the field. In detail: the whole argument list is placed, in argument order, in front of the existing list. That is the difference from repeated ~add-service~, which conses each service in turn and so leaves them in reverse call order; here the relative order of the batch is preserved as written. Zero arguments yield a transform that returns an equivalent system with the same service list. As with ~add-service~, nothing is deduplicated or validated, and no other field changes; duplicate types within the batch or against the existing list pass through to Guix.
+| ~new-services~ | variadic: zero or more service records | none | Services to add, in argument order. Not named ~services~: that is a thunked ~operating-system~ field name, and a parameter of that name resolved to the inherited field value on Guix newer than 1.5.0 (T450s, 2026-12-22), dropping the arguments. |
+*Effect.* The returned transform rebuilds the record by inheritance with ~services~ set to ~(append new-services (operating-system-user-services os))~ --- the user-services accessor, for the essential-services reason given under ~add-service~: ~operating-system-services~ would duplicate Guix's essential services into the field. In detail: the whole argument list is placed, in argument order, in front of the existing list. That is the difference from repeated ~add-service~, which conses each service in turn and so leaves them in reverse call order; here the relative order of the batch is preserved as written. Zero arguments yield a transform that returns an equivalent system with the same service list. As with ~add-service~, nothing is deduplicated or validated, and no other field changes; duplicate types within the batch or against the existing list pass through to Guix.
 *Ordering and interactions.* The same placement rules as ~add-service~ apply: after any wholesale replacement of the ~services~ list, such as the desktop set installation, and before any ~remove-service~ intended to take one of these services back out. Within the batch, argument order is list order, which matters only if some downstream consumer is order-sensitive; Guix's service composition is not expected to be, but the guarantee costs nothing and makes the resulting list predictable to inspect.
 *Example.*
 #+BEGIN_SRC scheme
