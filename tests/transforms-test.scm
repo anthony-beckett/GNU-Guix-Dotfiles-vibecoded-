@@ -120,13 +120,12 @@
   (let ((os (form %bare-minimum-os
                   (add-services (service openssh-service-type)
                                 (service fail2ban-service-type)))))
-    ;; Presence in the user list, not exact counts: newer Guix
-    ;; %base-services may already carry one of these types.
-    (let ((names (map (lambda (service)
-                        (service-type-name (service-kind service)))
+    ;; Presence in the user list by identity, not exact counts
+    ;; or type names: both are Guix-version sensitive.
+    (let ((kinds (map service-kind
                       (operating-system-user-services os))))
-      (and (memq 'openssh names)
-           (memq 'fail2ban names)))))
+      (and (memq openssh-service-type kinds)
+           (memq fail2ban-service-type kinds)))))
 
 (test-assert "remove-service removes by type"
   (let ((os (form %bare-minimum-os with-mate-desktop
