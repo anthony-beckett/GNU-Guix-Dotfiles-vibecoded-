@@ -258,8 +258,7 @@
  (with-arduino-tools)
  (add-packages (specification->package "emacs")
                (specification->package "librewolf")
-               (libressl-instead-of-openssl
-                (specification->package "flatpak"))
+               (specification->package "flatpak")
                (specification->package "distrobox"))
 
  ;; --- gaming + GPU compute ---------------------------------------------
