@@ -385,7 +385,7 @@ Unverifiable section.
 | render group claim | comment | NOTE, group added by (config users), outside scope; grep confirms | users.scm |
 | amdgpu firmware via use-nonguix-kernel | comment | UNVER, outside audited files | - |
 | with-cuda | export | OK mechanism; ordering claim UNVER (nonguix) | lines 79-91 |
-| cuda-toolkit | package | OK, in guix-science-nonfree, not Guix/nonguix | channel README; https://codeberg.org/janneke/guix-science-nonfree |
+| cuda-dev@12.8 | package | public metapackage in guix-science-nonfree; cuda-toolkit hidden, unresolvable by specification (checked 2026-12-24) | channel README; https://codeberg.org/janneke/guix-science-nonfree |
 | CUDA substitutes guix.bordeaux.inria.fr | comment | OK existence; DEFECT D6 not wired | channel README |
 | specification->package fails without channel | comment | OK reasoning | §11.2 p. 263 |
 | nvda / nvda-580 / mesa graft / libcuda LD_PRELOAD | comment | UNVER, nonguix/project modules | NumPEx docs support LD_PRELOAD generally |

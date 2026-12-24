@@ -2039,11 +2039,11 @@ Return a transform adding the CUDA toolkit to the global profile of an NVIDIA ma
 (define (with-cuda)
 #+END_SRC
 
-*Purpose.* CUDA is proprietary, in neither Guix nor nonguix. ~cuda-toolkit~ lives in guix-science-nonfree, declared in the channels file with a verified introduction and Bordeaux substitutes. This is the system-level CUDA provision for the Alienware 15 R1 and the GTX 1060 CRT desktop. The driver side is separate — nonguix's nvda — and that split causes most failure modes.
+*Purpose.* CUDA is proprietary, in neither Guix nor nonguix. ~cuda-dev~ lives in guix-science-nonfree, declared in the channels file with a verified introduction and Bordeaux substitutes. This is the system-level CUDA provision for the Alienware 15 R1 and the GTX 1060 CRT desktop. The driver side is separate — nonguix's nvda — and that split causes most failure modes.
 
 *Parameters.* No parameters.
 
-*Effect.* The transform adds exactly one package, ~cuda-toolkit~ resolved by specification, to the ~operating-system~ ~packages~ field through ~add-packages~. No service, kernel module, environment variable, or user group is touched. In particular it does not provide ~libcuda.so~: that comes from the driver, not the toolkit, and Guix CUDA applications commonly need it made visible to them, historically via ~LD_PRELOAD~ pointing at the driver's copy. With nvda in the profile the search paths are expected to be set up, but verify with the first real program.
+*Effect.* The transform adds exactly one package, ~cuda-dev~ resolved by specification, to the ~operating-system~ ~packages~ field through ~add-packages~. No service, kernel module, environment variable, or user group is touched. In particular it does not provide ~libcuda.so~: that comes from the driver, not the toolkit, and Guix CUDA applications commonly need it made visible to them, historically via ~LD_PRELOAD~ pointing at the driver's copy. With nvda in the profile the search paths are expected to be set up, but verify with the first real program.
 
 *Ordering and interactions.* Apply it before the NVIDIA transform so its mesa-to-nvda graft sees the toolkit; both NVIDIA instantiations do, CUDA immediately before the driver step. Without guix-science-nonfree pulled, ~specification->package~ fails and the config refuses to evaluate — intentional, since silently lacking CUDA is worse. Driver and toolkit versions must also pair: the toolkit must not require a newer driver than nvda-580 provides, checked by comparing ~nvidia-smi~'s maximum supported CUDA version against ~nvcc --version~ at first boot.
 
@@ -2059,9 +2059,9 @@ Return a transform adding the CUDA toolkit to the global profile of an NVIDIA ma
 
 *Failure modes.* The loudest failure is evaluation without the channel, described above. The quietest is a toolkit newer than the driver supports, surfacing only at run time; the first-boot version check catches it. A program that cannot find ~libcuda.so~ needs search-path or preload fixes, not changes here. Applying CUDA after the NVIDIA transform leaves the toolkit ungrafted, with mesa where nvda should be. Whether framework packages are CUDA-enabled at the pinned commits is unverified; vendor wheels in a GPU-passthrough container are the pragmatic fallback, especially for CUDA Python.
 
-*References.* The guix-science-nonfree channel and its README, for the ~cuda-toolkit~ package, its introduction, and its substitute server; the nonguix channel, for the nvda driver this toolkit pairs with; the Guix-HPC and NumPEx tutorials, for the ~libcuda.so~ visibility problem in Guix CUDA programs.
+*References.* The guix-science-nonfree channel and its README, for the ~cuda-dev~ package, its introduction, and its substitute server; the nonguix channel, for the nvda driver this toolkit pairs with; the Guix-HPC and NumPEx tutorials, for the ~libcuda.so~ visibility problem in Guix CUDA programs.
 
-*Status.* Nothing has been built or run on Guix yet: ~cuda-toolkit~ has not been resolved, built, or run on either NVIDIA machine, and the driver pairing is unchecked. This transform changes no mesh trust, though a locally built toolkit would be published to peers under the standing rule that only the owner's machines are authorized. Unverified points are toolkit resolution from the channel at the pinned commits, the nvda-580 version ceiling on both the Alienware 15 R1 and the Pascal-generation CRT card, ~libcuda.so~ visibility without manual preload, and CUDA enablement in framework packages.
+*Status.* Nothing has been built or run on Guix yet: ~cuda-dev~ has not been resolved, built, or run on either NVIDIA machine, and the driver pairing is unchecked. This transform changes no mesh trust, though a locally built toolkit would be published to peers under the standing rule that only the owner's machines are authorized. Unverified points are toolkit resolution from the channel at the pinned commits, the nvda-580 version ceiling on both the Alienware 15 R1 and the Pascal-generation CRT card, ~libcuda.so~ visibility without manual preload, and CUDA enablement in framework packages.
 
 * Reference: home — (config home)
 

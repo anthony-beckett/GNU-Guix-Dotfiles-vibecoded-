@@ -166,6 +166,17 @@
          (member "render" (user-account-supplementary-groups user))
          (member "cgroup" (user-account-supplementary-groups user)))))
 
+(test-assert "make-user #:home-directory override is honoured"
+  ;; Non-default value on purpose: home-directory is a thunked
+  ;; user-account field, and a parameter of that name resolved to
+  ;; the field value on Anthony's Guix (add-services, 2026-12-22).
+  ;; The default coincides with Guix's, so only an override can
+  ;; catch a regression.
+  (string=? (user-account-home-directory
+             (make-user "ajbeckett"
+                        #:home-directory "/elsewhere/ajbeckett"))
+            "/elsewhere/ajbeckett"))
+
 ;;; --- packages -------------------------------------------------------
 
 (test-assert "add-packages / add-package land in the formed OS"

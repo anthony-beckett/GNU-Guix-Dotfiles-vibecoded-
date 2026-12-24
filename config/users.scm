@@ -68,13 +68,23 @@ cgroup is the group rootless-podman-service-type expects.
 Verify with `getent group` at first boot, because a
 supplementary group that does not exist fails activation.
 Pass #:supplementary-groups '() for a plain account, or a
-different list for a server user."
-  (user-account
-   (name name)
-   (comment comment)
-   (group group)
-   (home-directory home-directory)
-   (supplementary-groups supplementary-groups)))
+different list for a server user.  The #:home-directory
+value is rebound to HOME-DIR before the record is built:
+user-account's home-directory field is thunked (gnu/system/
+accounts.scm), and a parameter named after a thunked field
+resolved to the field's own value on Anthony's Guix -- the
+add-services failure, 2026-12-22.  Here the defaults coincide
+(/home/NAME either way), so the trap was invisible; an
+explicit #:home-directory would have been dropped.  Hence
+the let below: the keyword keeps its name for callers, the
+record field is fed HOME-DIR."
+  (let ((home-dir home-directory))
+    (user-account
+     (name name)
+     (comment comment)
+     (group group)
+     (home-directory home-dir)
+     (supplementary-groups supplementary-groups))))
 
 ;;; The user, identical on every machine.  Machine instantiations
 ;;; add exactly this: (add-user %ajbeckett).

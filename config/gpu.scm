@@ -11,7 +11,7 @@
 ;;; from (use-nonguix-kernel) on the Ryzen machine.
 ;;;
 ;;; CUDA is proprietary and is NOT in Guix or nonguix.  The
-;;; cuda-toolkit package lives in the guix-science-nonfree
+;;; cuda-dev package lives in the guix-science-nonfree
 ;;; channel (see channels.scm; introduction verified
 ;;; 2026-12-14 against that repo's README), with substitutes
 ;;; from guix.bordeaux.inria.fr.  The driver side is nonguix's
@@ -84,8 +84,11 @@ at evaluation, which is intentional: a CUDA config that
 silently lacks CUDA is worse than one that refuses to load.
 Apply before (with-nvidia) in the pipeline, so the NVIDIA
 transformation's mesa->nvda graft sees these packages.
-Driver/toolkit version pairing matters: the toolkit must
+The public package is cuda-dev (a metapackage; cuda-toolkit
+itself is hidden and specification->package cannot see it --
+checked 2026-12-24), pinned @12.8 because CUDA 13 dropped
+Maxwell/Pascal.  Driver/toolkit version pairing matters: the toolkit must
 not require a newer driver than nvda-580 provides; check
 `nvidia-smi' (maximum supported CUDA version) against
 `nvcc --version' at first boot."
-  (add-packages (specification->package "cuda-toolkit")))
+  (add-packages (specification->package "cuda-dev@12.8")))
