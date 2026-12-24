@@ -42,11 +42,21 @@
               "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO+K/38MrQkVsrOGNdtNukPfdtLEeUeyBlNahkacarDz\n"))
 
 (define (add-user account)
-  "Return a transform adding the user-account ACCOUNT."
+  "Return a transform adding the user-account ACCOUNT, and
+declaring the supplementary groups Guix does not: render and
+cgroup are not in %base-groups (gnu/system/shadow.scm), and an
+undeclared supplementary group fails the system build
+(2026-12-24, make vm).  Declaring them here, with the user,
+keeps every machine identical."
   (lambda (os)
     (operating-system (inherit os)
       (users (cons account
-                   (operating-system-users os))))))
+                   (operating-system-users os)))
+      (groups (append (list (user-group (name "render")
+                                        (system? #t))
+                            (user-group (name "cgroup")
+                                        (system? #t)))
+                      (operating-system-groups os))))))
 
 (define* (make-user name
                      #:key

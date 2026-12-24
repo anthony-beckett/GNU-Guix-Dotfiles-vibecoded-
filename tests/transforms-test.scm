@@ -152,11 +152,17 @@
 
 ;;; --- users --------------------------------------------------------
 
-(test-assert "add-user lands in the formed OS"
-  (let ((os (form %bare-minimum-os (add-user %ajbeckett))))
-    (any (lambda (user)
-           (string=? (user-account-name user) %user-name))
-         (operating-system-users os))))
+(test-assert "add-user lands in the formed OS, groups declared"
+  ;; render/cgroup are not in %base-groups; undeclared
+  ;; supplementary groups fail the system build.
+  (let* ((os (form %bare-minimum-os (add-user %ajbeckett)))
+         (declared (map user-group-name
+                        (operating-system-groups os))))
+    (and (any (lambda (user)
+                (string=? (user-account-name user) %user-name))
+              (operating-system-users os))
+         (every (lambda (group) (member group declared))
+                (user-account-supplementary-groups %ajbeckett)))))
 
 (test-assert "make-user defaults: home, groups incl. lp and render"
   (let ((user (make-user "ajbeckett")))
