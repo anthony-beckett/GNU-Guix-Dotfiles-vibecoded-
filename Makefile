@@ -32,7 +32,7 @@ build-%:
 # it with OVMF: qemu-system-x86_64 -enable-kvm -m 4096 \
 #   -hda <image> -bios $(guix build ovmf-x86-64)/share/firmware/ovmf_x64.bin
 vm:
-	$(GUIX) system -L . image --image-type=qcow2-gpt config/systems/thinkpad-t450s.scm
+	$(GUIX) system -L . image --image-type=qcow2-gpt config/systems/thinkpad-vm.scm
 
 home:
 	$(GUIX) home -L . reconfigure config/home/ajbeckett.scm
