@@ -53,5 +53,8 @@ manual: DOCUMENTATION.pdf
 DOCUMENTATION.pdf: DOCUMENTATION.org docs/manual-header.typ $(wildcard docs/diagrams/*.png)
 	$(PANDOC) DOCUMENTATION.org -H docs/manual-header.typ \
 		-V papersize=a4 --toc --toc-depth=1 -o DOCUMENTATION.typ
+	# Pandoc emits auto column widths; long table cells overflow
+	# the page.  Force equal fractional columns so text wraps.
+	perl -i -pe 's/columns: (\d+),/"columns: (".("1fr," x $$1)."),"/e' DOCUMENTATION.typ
 	$(TYPST) compile DOCUMENTATION.typ DOCUMENTATION.pdf
 	rm -f DOCUMENTATION.typ
