@@ -63,7 +63,7 @@
 (define %thinkpad-t450s
   (operating-system
     (inherit %bare-minimum-os)
-    (host-name "thinkpad-t450s")
+    (host-name "lunanova")
     (timezone "Australia/Adelaide")
     (locale "en_AU.utf8")
     (keyboard-layout (keyboard-layout "us"))
@@ -228,22 +228,22 @@
                      #:speed 4.0
                      #:parallel-builds 4)
                     (peer-build-machine
-                     #:name "alienware-r15"
-                     #:host-key "ssh-ed25519 CHANGE-ME-alienware-r15-host-key"
+                     #:name "eris"
+                     #:host-key "ssh-ed25519 CHANGE-ME-eris-host-key"
                      #:user %user-name
                      #:speed 2.0
                      #:parallel-builds 2)
                     (peer-build-machine
-                     #:name "nvidia-crt"
-                     #:host-key "ssh-ed25519 CHANGE-ME-nvidia-crt-host-key"
+                     #:name "ceres"
+                     #:host-key "ssh-ed25519 CHANGE-ME-ceres-host-key"
                      #:user %user-name
                      #:speed 1.0
                      #:parallel-builds 1))
-  #:urls (list "http://cyberia:8181" "http://alienware-r15:8181" "http://nvidia-crt:8181")
+  #:urls (list "http://cyberia:8181" "http://eris:8181" "http://ceres:8181")
   #:signing-keys (list
                     "CHANGE-ME-cyberia-signing-key.pub-contents"
-                    "CHANGE-ME-alienware-r15-signing-key.pub-contents"
-                    "CHANGE-ME-nvidia-crt-signing-key.pub-contents"))
+                    "CHANGE-ME-eris-signing-key.pub-contents"
+                    "CHANGE-ME-ceres-signing-key.pub-contents"))
 
  ;; --- user + containers --------------------------------------------------
  ;; The user, identical on every machine ((config users)).

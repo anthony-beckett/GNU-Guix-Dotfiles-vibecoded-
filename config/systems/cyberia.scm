@@ -215,28 +215,28 @@
  (with-build-mesh
   #:machines (list
                     (peer-build-machine
-                     #:name "alienware-r15"
-                     #:host-key "ssh-ed25519 CHANGE-ME-alienware-r15-host-key"
+                     #:name "eris"
+                     #:host-key "ssh-ed25519 CHANGE-ME-eris-host-key"
                      #:user %user-name
                      #:speed 2.0
                      #:parallel-builds 2)
                     (peer-build-machine
-                     #:name "thinkpad-t450s"
-                     #:host-key "ssh-ed25519 CHANGE-ME-thinkpad-t450s-host-key"
+                     #:name "lunanova"
+                     #:host-key "ssh-ed25519 CHANGE-ME-lunanova-host-key"
                      #:user %user-name
                      #:speed 1.0
                      #:parallel-builds 1)
                     (peer-build-machine
-                     #:name "nvidia-crt"
-                     #:host-key "ssh-ed25519 CHANGE-ME-nvidia-crt-host-key"
+                     #:name "ceres"
+                     #:host-key "ssh-ed25519 CHANGE-ME-ceres-host-key"
                      #:user %user-name
                      #:speed 1.0
                      #:parallel-builds 1))
-  #:urls (list "http://alienware-r15:8181" "http://thinkpad-t450s:8181" "http://nvidia-crt:8181")
+  #:urls (list "http://eris:8181" "http://lunanova:8181" "http://ceres:8181")
   #:signing-keys (list
-                    "CHANGE-ME-alienware-r15-signing-key.pub-contents"
-                    "CHANGE-ME-thinkpad-t450s-signing-key.pub-contents"
-                    "CHANGE-ME-nvidia-crt-signing-key.pub-contents"))
+                    "CHANGE-ME-eris-signing-key.pub-contents"
+                    "CHANGE-ME-lunanova-signing-key.pub-contents"
+                    "CHANGE-ME-ceres-signing-key.pub-contents"))
 
  ;; --- user + containers --------------------------------------------------
  ;; The user, identical on every machine ((config users)).

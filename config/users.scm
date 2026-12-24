@@ -24,6 +24,7 @@
 (define-module (config users)
   #:use-module (gnu)
   #:use-module (gnu system)
+  #:use-module (gnu packages)
   #:use-module (guix gexp)
   #:export (%user-name
             %ajbeckett
@@ -90,6 +91,8 @@ record field is fed HOME-DIR."
   (let ((home-dir home-directory))
     (user-account
      (name name)
+     (shell (file-append (specification->package "zsh")
+                         "/bin/zsh"))
      (comment comment)
      (group group)
      (home-directory home-dir)
