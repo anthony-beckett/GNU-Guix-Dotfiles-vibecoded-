@@ -1,7 +1,7 @@
 ;;; config/home/ajbeckett.scm --- FORMED: ajbeckett's Guix Home
 ;;;
 ;;; The home environment for every machine in this project:
-;;; bash managed by Guix Home, and dotfiles from files/
+;;; zsh managed by Guix Home, and dotfiles from files/
 ;;; (plain layout -- the tree is installed as-is into $HOME).
 ;;;
 ;;; This repo -- the dotfiles -- lives at ~/Projects/Guix on
@@ -27,10 +27,8 @@
 
 (form-home
  ;; --- shell ---------------------------------------------------------
- ;; Bash, with Guix's defaults.  Guix Home makes sure its
- ;; scripts get sourced; managing the shell anywhere else is
- ;; how you end up sourcing things by hand.
- (with-home-bash)
+ ;; Zsh, extensions as Guix packages (no Zap).
+ (with-home-zsh)
 
  ;; --- dotfiles --------------------------------------------------------
  ;; ~/Projects/Guix/files/ is deployed as-is into

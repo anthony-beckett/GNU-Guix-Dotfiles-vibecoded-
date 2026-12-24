@@ -31,6 +31,8 @@
   #:use-module (gnu home services shells)
   #:use-module (gnu home services dotfiles)
   #:use-module (gnu services)
+  #:use-module (gnu packages)
+  #:use-module (guix gexp)
   #:use-module (srfi srfi-1)
   #:export (%bare-minimum-home
             form-home
@@ -39,6 +41,7 @@
             add-home-packages
             add-home-service
             with-home-bash
+            with-home-zsh
             with-home-dotfiles))
 
 (define %bare-minimum-home
@@ -91,6 +94,54 @@ sourcing them by hand."
    (service home-bash-service-type
             (home-bash-configuration
              (guix-defaults? #t)))))
+
+(define (with-home-zsh)
+  "Return a transform managing zsh through Guix Home, with
+extensions as Guix packages -- no Zap, no plugin manager
+(Anthony, 2026-12-24; his cyberia zsh config was the spec).
+Plugins Guix packages: autosuggestions, autopair,
+completions, history-substring-search, syntax-highlighting,
+fzf-tab.  Zap-only plugins (supercharge, prompts, ssh-agent,
+rust/lsd/oh-my-posh wrappers, git-alias, sanekeybinds,
+you-should-use, omz-autocomplete) are dropped; prompt is
+zsh default until Anthony picks one Guix can manage."
+  (compose-home-transforms
+   (apply add-home-packages
+    (map specification->package
+         '("zsh-autosuggestions" "zsh-autopair"
+           "zsh-completions" "zsh-history-substring-search"
+           "zsh-syntax-highlighting" "fzf-tab" "fzf" "eza"
+           "neovim")))
+   (add-home-service
+    (service home-zsh-service-type
+             (home-zsh-configuration
+              (environment-variables
+               '(("EDITOR" . "nvim")
+                 ("CARGO_HOME" . "$HOME/.local/share/cargo")
+                 ("DOOMDIR" . "$HOME/.config/doom")
+                 ("WINEPREFIX" . "$HOME/.local/share/wine")
+                 ("PLAN9" . "$HOME/.local/src/plan9")
+                 ("GUILE_HISTORY" . "$HOME/.local/share/guile/history")))
+              (zshrc
+               (list
+                (plain-file
+                 "zshrc-plugins"
+                 (string-append
+                  "for p in zsh-autosuggestions/zsh-autosuggestions.zsh "
+                  "zsh-autopair/zsh-autopair.zsh "
+                  "zsh-history-substring-search/zsh-history-substring-search.zsh "
+                  "fzf-tab/fzf-tab.plugin.zsh "
+                  "zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do\n"
+                  "  [ -f \"$HOME/.guix-home/profile/share/zsh/plugins/$p\" ] && "
+                  "source \"$HOME/.guix-home/profile/share/zsh/plugins/$p\"\n"
+                  "done\n"
+                  "fpath=(\"$HOME/.guix-home/profile/share/zsh/site-functions\" $fpath)\n"
+                  "autoload -Uz compinit && compinit\n"
+                  "bindkey '^[[A' history-substring-search-up\n"
+                  "bindkey '^[[B' history-substring-search-down\n"
+                  "HISTSIZE=100000; SAVEHIST=100000; HISTFILE=~/.zsh_history\n"
+                  "setopt APPEND_HISTORY SHARE_HISTORY\n"
+                  "alias wget='wget --hsts-file=$HOME/.local/share/wget-hsts'\n")))))))))
 
 (define* (with-home-dotfiles #:key
 source-directory
