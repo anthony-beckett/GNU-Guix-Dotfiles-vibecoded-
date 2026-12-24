@@ -161,8 +161,12 @@
     (and (any (lambda (user)
                 (string=? (user-account-name user) %user-name))
               (operating-system-users os))
+         ;; cgroup is declared by rootless-podman-service-type,
+         ;; not here; every other group must be declared.
          (every (lambda (group) (member group declared))
-                (user-account-supplementary-groups %ajbeckett)))))
+                (remove (lambda (group) (string=? group "cgroup"))
+                        (user-account-supplementary-groups
+                         %ajbeckett))))))
 
 (test-assert "make-user defaults: home, groups incl. lp and render"
   (let ((user (make-user "ajbeckett")))

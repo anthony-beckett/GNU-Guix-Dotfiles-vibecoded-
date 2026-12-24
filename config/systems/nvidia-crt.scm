@@ -256,7 +256,8 @@
  (with-arduino-tools)
  (add-packages (specification->package "emacs")
                (specification->package "librewolf")
-               (specification->package "flatpak")
+               (libressl-instead-of-openssl
+                (specification->package "flatpak"))
                (specification->package "distrobox"))
 
  ;; --- NVIDIA driver + CRT + XLibre, in that order ----------------------
