@@ -116,32 +116,23 @@
    `(("openssl" . ,(lambda (_) libressl)))))
 
 (define (with-libressl-tools)
-  "Return a transform adding LibreSSL-built git and wget to
-the global profile, replacing any stock copies already there.
-The replacement matters: %base-packages already contains stock
-wget (verified in Guix's gnu/system.scm, %base-packages-networking,
-2026-12-13), so merely appending the LibreSSL-built wget would put
-two variants of one package in the profile -- the same collision
-stock git caused.  Stock git/curl are filtered out too, so the
-transform is safe wherever it sits in a pipeline, as long as no
-stock copy is added after it.  Curl is deliberately NOT
-LibreSSL-built: flatpak propagates stock curl into the profile,
-and a LibreSSL curl conflicts with it; rewriting flatpak instead
-conflicts glib-networking against MATE (both proven by make vm,
-2026-12-24).  Stock curl it is.  It does not -- and cannot, honestly
--- replace OpenSSL system-wide; see the header comment."
+  "Return a transform adding stock git, curl and wget plus the
+libressl package to the global profile, replacing any copies
+already there (wget comes from %base-packages; duplicates
+conflict).  LibreSSL rewriting of these tools was tried and
+abandoned, proven by make vm 2026-12-24: LibreSSL curl
+conflicts with flatpak's propagated stock curl, rewriting
+flatpak conflicts glib-networking against MATE, and rewriting
+git's graph reaches mit-krb5, which fails to build against
+LibreSSL.  The libressl package itself stays installed for
+anything that can use it; the tools are stock."
   (lambda (os)
     (operating-system (inherit os)
       (packages
-       (append (list (libressl-instead-of-openssl
-                      (specification->package "git"))
-                     (libressl-instead-of-openssl
-                      (specification->package "wget"))
+       (append (list (specification->package "git")
                      (specification->package "curl")
+                     (specification->package "wget")
                      libressl)
-               ;; Drop stock git/curl/wget already in the profile
-               ;; (wget comes from %base-packages).  Entries may be
-               ;; (package output) tuples, hence the pair? check.
                (remove (lambda (entry)
                          (member (package-name
                                   (if (pair? entry) (car entry) entry))
