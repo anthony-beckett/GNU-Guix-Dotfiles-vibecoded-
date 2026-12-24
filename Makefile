@@ -48,7 +48,8 @@ home-build:
 # On Guix, pandoc and typst are the package names to try first
 # (unverified -- this target was exercised with downloaded
 # pandoc 3.6.4 / typst 0.13.1 binaries, not Guix packages).
-manual: DOCUMENTATION.pdf
+manual:
+	guix shell pandoc typst perl -- $(MAKE) DOCUMENTATION.pdf
 
 DOCUMENTATION.pdf: DOCUMENTATION.org docs/manual-header.typ $(wildcard docs/diagrams/*.png)
 	$(PANDOC) DOCUMENTATION.org -H docs/manual-header.typ \
