@@ -12,7 +12,8 @@
 (use-modules (gnu)
              (gnu system file-systems))
 
-(let ((os (load "config/systems/thinkpad-t450s.scm")))
+(let ((os (load (string-append (dirname (current-filename))
+                       "/thinkpad-t450s.scm"))))
   (operating-system
     (inherit os)
     (host-name "thinkpad-vm")
