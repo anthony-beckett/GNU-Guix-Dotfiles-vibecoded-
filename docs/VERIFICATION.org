@@ -685,7 +685,8 @@ project decision to settle.
   machine lists the other three (cyberia host-name), URLs/signing-key
   placeholders match peer lists, speeds consistent (cyberia 4, alienware 2,
   thinkpad/crt 1), firewall publish port = %publish-port 8181 everywhere.
-- Home: form-home/with-home-bash/with-home-dotfiles all exported by
+- Home: form-home/with-home-bash/with-home-zsh/with-home-dotfiles
+  all exported by
   (config home), the only import — sufficient. home-environment fields
   packages/services §13.3 p.793; %base-home-services default p.794.
   home-bash-configuration guix-defaults? and home-dotfiles-configuration
@@ -769,7 +770,7 @@ librewolf, flatpak, distrobox on all four.
   (gnu system file-systems), (config core/users/packages/
   desktop/security/storage/containers/builds/gpu/nonguix).
   Literal %mapped-devices from single-password-luks-lvm,
-  host-name "alienware-r15", kernel-arguments cons
+  host-name "eris" (renamed from "alienware-r15" 2026-12-24), kernel-arguments cons
   "resume=/dev/mapper/vg0-swap" onto
   %default-kernel-arguments, swap-space target
   "/dev/mapper/vg0-swap" with dependencies %mapped-devices,
@@ -785,7 +786,7 @@ librewolf, flatpak, distrobox on all four.
   (gnu system file-systems), (config core/users/packages/
   desktop/security/storage/containers/builds/gpu/nonguix).
   Literal %mapped-devices from single-password-luks-lvm,
-  host-name "thinkpad-t450s", resume kernel argument and
+  host-name "lunanova" (renamed 2026-12-24), resume kernel argument and
   swap-space as on the Alienware, btrfs on
   /dev/mapper/vg0-root.  Pipeline: use-nonguix-kernel,
   with-mate-desktop, with-hardened-bluetooth (with-xlibre
@@ -800,7 +801,7 @@ librewolf, flatpak, distrobox on all four.
   builds/gpu/nonguix).  Literal %cryptroot mapped-device as
   on cyberia (uuid source, "cryptroot" target,
   luks-device-mapping, #:allow-discards? #t), host-name
-  "nvidia-crt", no swap.  Pipeline: use-nonguix-kernel,
+  "ceres" (renamed 2026-12-24), no swap.  Pipeline: use-nonguix-kernel,
   with-mate-desktop, without-bluetooth, with-hardened-base
   (dev), with-hardened-ssh, with-build-mesh, add-user,
   with-podman, with-dev-tools, with-latex,
@@ -814,7 +815,7 @@ gamemode/vulkan-tools/mesa-utils) was not checked against a
 package index in this pass; specification->package will
 error loudly if absent.  UNVERIFIED.
 *** config/home/ajbeckett.scm
-Import: (config home) form-home, with-home-bash, with-home-dotfiles
+Import: (config home) form-home, with-home-zsh, with-home-dotfiles
 (#:source-directory). Local: %dotfiles-repo. All resolve.
 ** Unverifiable in this audit (needs Guix / source / hardware)
 - transformations.scm mechanism: exact set-xorg-configuration extension

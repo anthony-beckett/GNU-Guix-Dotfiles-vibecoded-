@@ -111,10 +111,10 @@ in ~(config users)~.
 
 | Machine | Instantiation | Desktop | Tier | Storage |
 |---|---|---|---|---|
-| Ryzen 7 3700X, 32 GiB, Radeon | ~cyberia.scm~ | KDE Plasma, Wayland | gaming | LUKS2 + btrfs, zram |
-| Lenovo ThinkPad T450s | ~thinkpad-t450s.scm~ | MATE, X11 | dev | LUKS2+LVM root+swap, hibernate |
-| GTX 1060 + Sony Trinitron CRT | ~nvidia-crt.scm~ | MATE, X11 | dev | LUKS2 + btrfs, no swap |
-| Alienware 15 R1, NVIDIA Maxwell | ~alienware-15r1.scm~ | KDE Plasma, Wayland | gaming | LUKS2+LVM root+swap, hibernate |
+| Ryzen 7 3700X, 32 GiB, Radeon (~cyberia~) | ~cyberia.scm~ | KDE Plasma, Wayland | gaming | LUKS2 + btrfs, zram |
+| Lenovo ThinkPad T450s (~lunanova~) | ~thinkpad-t450s.scm~ | MATE, X11 | dev | LUKS2+LVM root+swap, hibernate |
+| GTX 1060 + Sony Trinitron CRT (~ceres~) | ~nvidia-crt.scm~ | MATE, X11 | dev | LUKS2 + btrfs, no swap |
+| Alienware 15 R1, NVIDIA Maxwell (~eris~) | ~alienware-15r1.scm~ | KDE Plasma, Wayland | gaming | LUKS2+LVM root+swap, hibernate |
 
 No GNOME anywhere and no GDM: SDDM is the login manager on
 every machine (Wayland greeter + Breeze for KDE, X11 greeter
@@ -129,10 +129,11 @@ usability; gaming machines are secure enough, performance
 first. Today the tier changes exactly one thing — the sysctl
 set (io_uring) — deliberately.
 
-The Alienware's exact GPU (GTX 970M/980M-class Maxwell) is
-still to confirm with =lspci=; its host name is still
-~alienware-r15~ in all four files' peer lists, to rename
-together if wanted.
+Host names, settled 2026-12-24: ~cyberia~ (Ryzen desktop),
+~lunanova~ (ThinkPad), ~ceres~ (CRT desktop), ~eris~
+(Alienware). The peer lists in all four instantiations use
+these names. The Alienware's exact GPU (GTX 970M/980M-class
+Maxwell) is still to confirm with =lspci=.
 
 ** Storage, LUKS2, and one password
 
@@ -190,7 +191,7 @@ make check        # pipeline tests, on Guix
 guix system -L . build config/systems/cyberia.scm
 guix system -L . vm config/systems/cyberia.scm   # try in a VM first
 doas guix system -L . reconfigure config/systems/cyberia.scm
-make home         # Guix Home: bash + dotfiles from files/
+make home         # Guix Home: zsh + dotfiles from files/
 make manual       # rebuild this manual (pandoc + typst)
 #+END_SRC
 
@@ -1936,13 +1937,13 @@ Return a transform making this machine fetch substitutes from its peers first, w
 *Example.* From the Ryzen machine's instantiation, inside its mesh call:
 
 #+BEGIN_SRC scheme
-#:urls (list "http://alienware-r15:8181"
-             "http://thinkpad-t450s:8181"
-             "http://nvidia-crt:8181")
+#:urls (list "http://eris:8181"
+             "http://lunanova:8181"
+             "http://ceres:8181")
 #:signing-keys (list
-                "CHANGE-ME-alienware-r15-signing-key.pub-contents"
-                "CHANGE-ME-thinkpad-t450s-signing-key.pub-contents"
-                "CHANGE-ME-nvidia-crt-signing-key.pub-contents")
+                "CHANGE-ME-eris-signing-key.pub-contents"
+                "CHANGE-ME-lunanova-signing-key.pub-contents"
+                "CHANGE-ME-ceres-signing-key.pub-contents")
 #+END_SRC
 
 *Failure modes.* Placeholder signing keys authorize nothing real, so peer substitutes are refused and the machine falls back to official servers or local builds; the failure is visible but not fatal. Declaring a key by hand with ~guix archive --authorize~ is overwritten at the next reconfigure, because the ACL is managed from this configuration — declare keys here, not by hand. An unreachable peer costs lookup time before fallback. The serious failure is authorizing a key whose owner is not trusted: that peer can then serve substitutes for anything, including packages it did not build, and they will be accepted.
@@ -1973,7 +1974,7 @@ Return one transform combining all three halves of the mesh: offload to peers, p
 
 *Effect.* It composes three transforms, in order, with ~compose-transforms~: ~with-build-offloading~, setting ~build-machines~ on the existing ~guix-configuration~ — to ~machines~, or to ~#f~ if ~machines~ is empty, never to an empty list; ~with-substitute-publishing~, adding a ~guix-publish-service-type~ service on ~port~, all interfaces, default cache, zstd/gzip compression; and ~with-peer-substitutes~, prepending ~urls~ and ~signing-keys~ to the substitute URLs and authorized keys already in that configuration, extending rather than resetting them, per Manual §5.3.4. Publish host and cache cannot be tuned through this wrapper, and every peer in ~machines~ must state its required ~#:user~. No packages or users change. With all defaults it still adds a publish service with no peers and ~build-machines~ set to ~#f~ — a serving-only posture, not a no-op, and not a consume-only one either: dropping publishing means using the pieces separately.
 
-*Ordering and interactions.* Place it after the desktop profile and the hardened base opening the publish port LAN-only, as every machine instantiation does. Each machine names the other three, never itself, with the same weights: cyberia 4.0, the Alienware 15 R1 (host name ~alienware-r15~) 2.0, the ThinkPad and CRT desktop 1.0. Adding a machine means editing every list and exchanging keys both ways.
+*Ordering and interactions.* Place it after the desktop profile and the hardened base opening the publish port LAN-only, as every machine instantiation does. Each machine names the other three, never itself, with the same weights: cyberia 4.0, eris (the Alienware 15 R1) 2.0, lunanova and ceres 1.0. Adding a machine means editing every list and exchanging keys both ways.
 
 *Example.* The ThinkPad instantiation, abridged to one peer:
 
@@ -2065,7 +2066,7 @@ Return a transform adding the CUDA toolkit to the global profile of an NVIDIA ma
 
 * Reference: home — (config home)
 
-Guix Home, the same functional way as the system configs: pipelines of ~home-environment~ to ~home-environment~ functions, formed from a bare minimum by ~form-home~. The same rules apply — one transform changes as little as possible, and profiles are composed transforms. The one formed home, for every machine, manages bash and deploys dotfiles from the repository at ~/Projects/Guix, whose ~files/~ tree is installed into ~$HOME~ as-is.
+Guix Home, the same functional way as the system configs: pipelines of ~home-environment~ to ~home-environment~ functions, formed from a bare minimum by ~form-home~. The same rules apply — one transform changes as little as possible, and profiles are composed transforms. The one formed home, for every machine, manages zsh and deploys dotfiles from the repository at ~/Projects/Guix, whose ~files/~ tree is installed into ~$HOME~ as-is.
 
 ** ~%bare-minimum-home~ --- (config home)
 
@@ -2140,22 +2141,22 @@ Form a home environment: start from ~%bare-minimum-home~ and apply each transfor
 (define (form-home . transforms)
 #+END_SRC
 
-*Purpose.* This is how a formed home is written. The file ~config/home/ajbeckett.scm~ is a single ~form-home~ call whose arguments are the pipeline — bash, then dotfiles — and whose value is the ~home-environment~ that ~guix home reconfigure~ consumes. Keeping the entry point this small is what makes the home config read like the system configs: a bare minimum, a list of named steps, and no record syntax at the top level. One formed home serves every machine, since what belongs to the user does not vary by hardware; anything machine-specific belongs in that machine's system pipeline instead.
+*Purpose.* This is how a formed home is written. The file ~config/home/ajbeckett.scm~ is a single ~form-home~ call whose arguments are the pipeline — zsh, then dotfiles — and whose value is the ~home-environment~ that ~guix home reconfigure~ consumes. Keeping the entry point this small is what makes the home config read like the system configs: a bare minimum, a list of named steps, and no record syntax at the top level. One formed home serves every machine, since what belongs to the user does not vary by hardware; anything machine-specific belongs in that machine's system pipeline instead.
 
 *Parameters.*
 
 | Parameter | Meaning |
 | ~transforms~ | Any number of home transforms, applied left to right. |
 
-*Effect.* It applies its argument list to ~%bare-minimum-home~ via ~apply-home-transforms~ and returns the resulting ~home-environment~. With no arguments it returns the bare minimum itself: empty ~packages~, ~%base-home-services~ in ~services~. Each transform then extends those fields as it sees fit — in the formed home, two services are consed onto the user-services list, for bash and for dotfiles, and the package list stays empty. ~form-home~ itself sets no field and adds nothing; it is purely the named starting point plus the fold. The returned value is inert until handed to ~guix home~, typically with the repository on the load path so ~(config home)~ resolves.
+*Effect.* It applies its argument list to ~%bare-minimum-home~ via ~apply-home-transforms~ and returns the resulting ~home-environment~. With no arguments it returns the bare minimum itself: empty ~packages~, ~%base-home-services~ in ~services~. Each transform then extends those fields as it sees fit — in the formed home, two services are consed onto the user-services list, for zsh and for dotfiles, and the zsh transform prepends its nine packages. ~form-home~ itself sets no field and adds nothing; it is purely the named starting point plus the fold. The returned value is inert until handed to ~guix home~, typically with the repository on the load path so ~(config home)~ resolves.
 
-*Ordering and interactions.* Arguments execute in the order written, top to bottom in the formed file. In the current formed home the order of bash and dotfiles does not interact, since they add independent services, but the convention of reading order matching execution order is what keeps future additions predictable. The repository location interacts through the dotfiles transform's explicit source directory, not through ~form-home~: the formed file holds the path in a variable and passes it in, so reconfiguration does not depend on the working directory. The command, from the repository root, is ~make home~, or directly ~guix home -L ~/Projects/Guix reconfigure ~/Projects/Guix/config/home/ajbeckett.scm~.
+*Ordering and interactions.* Arguments execute in the order written, top to bottom in the formed file. In the current formed home the order of zsh and dotfiles does not interact, since they add independent services, but the convention of reading order matching execution order is what keeps future additions predictable. The repository location interacts through the dotfiles transform's explicit source directory, not through ~form-home~: the formed file holds the path in a variable and passes it in, so reconfiguration does not depend on the working directory. The command, from the repository root, is ~make home~, or directly ~guix home -L ~/Projects/Guix reconfigure ~/Projects/Guix/config/home/ajbeckett.scm~.
 
 *Example.* The formed home itself, complete:
 
 #+BEGIN_SRC scheme
 (form-home
- (with-home-bash)
+ (with-home-zsh)
  (with-home-dotfiles #:source-directory %dotfiles-repo))
 #+END_SRC
 
@@ -2163,7 +2164,7 @@ Form a home environment: start from ~%bare-minimum-home~ and apply each transfor
 
 *References.* Guix Home reconfiguration and the ~home-environment~ record; the system pipeline's ~form~, which this mirrors; dotfiles deployment under Guix Home.
 
-*Status.* Nothing has been built or run on Guix yet: the formed home has never been reconfigured into, and its current content is a skeleton — bash and an empty dotfiles tree — because no dotfiles were available to put in it. It carries no mesh trust implications. Unverified points are the whole path from this call to a working home: load-path handling, service realization, and what Guix Home does with pre-existing files in ~$HOME~ on first reconfigure.
+*Status.* Nothing has been built or run on Guix yet: the formed home has never been reconfigured into, and its current content is Guix-managed zsh (extensions as Guix packages, no Zap) and an empty dotfiles tree. It carries no mesh trust implications. Unverified points are the whole path from this call to a working home: load-path handling, service realization, and what Guix Home does with pre-existing files in ~$HOME~ on first reconfigure.
 
 ** ~compose-home-transforms~ --- (config home)
 
@@ -2173,7 +2174,7 @@ Bundle several home transforms into a single reusable home transform, so a profi
 (define (compose-home-transforms . transforms)
 #+END_SRC
 
-*Purpose.* On the system side, a profile is a composed transform rather than a module, and this is the home counterpart: a group of transforms that belong together — say, a shell, its dotfiles, and a set of user packages — becomes one function with a name, usable anywhere a single transform is. It exists for symmetry and for growth. The current formed home is only two transforms and composes nothing, but the moment a second user or a machine-specific home variant appears, shared bundles are how the common part stays written once. Without it, the temptation is to copy pipeline fragments between formed files, which is how configurations drift.
+*Purpose.* On the system side, a profile is a composed transform rather than a module, and this is the home counterpart: a group of transforms that belong together — say, a shell, its dotfiles, and a set of user packages — becomes one function with a name, usable anywhere a single transform is. It exists for symmetry and for growth. The formed home itself composes nothing at the top level, but ~with-home-zsh~ is a composition of package-adding and service-adding transforms; shared bundles are how such a group stays written once. Without it, the temptation is to copy pipeline fragments between formed files, which is how configurations drift.
 
 *Parameters.*
 
@@ -2184,12 +2185,12 @@ Bundle several home transforms into a single reusable home transform, so a profi
 
 *Ordering and interactions.* The bundle occupies one position in the outer pipeline, and its members run consecutively at that position, in the order they were composed. That makes a bundle the right unit for transforms with internal ordering requirements: whatever must happen before or after the group is expressed by where the bundle sits, and the internal order cannot be disturbed by later edits to the outer pipeline. The prepend-and-cons behaviour of the package and service transforms applies within the bundle just as it does inline, so a bundle's services end up ahead of user services added before it and behind those added after it.
 
-*Example.* No formed home composes home transforms yet; the shape, following the formed home's own two steps, is:
+*Example.* The shape, following the formed home's own two steps, is:
 
 #+BEGIN_SRC scheme
 (define with-shell-and-dotfiles
   (compose-home-transforms
-   (with-home-bash)
+   (with-home-zsh)
    (with-home-dotfiles #:source-directory %dotfiles-repo)))
 #+END_SRC
 
@@ -2197,7 +2198,7 @@ Bundle several home transforms into a single reusable home transform, so a profi
 
 *References.* Guix Home and the ~home-environment~ record; functional composition of transforms; system-side profiles as composed transforms, which this mirrors.
 
-*Status.* Nothing has been built or run on Guix yet, and this function is currently unused by any formed home, so it is verified only by reading and by symmetry with the tested system-side composition. It has no trust implications. Unverified points are whether Guix Home accepts the resulting service list when a bundle is actually used, and whether duplicate-service errors surface at evaluation or only at reconfigure.
+*Status.* Nothing has been built or run on Guix yet, and its one current use is inside ~with-home-zsh~; it is verified only by reading and by symmetry with the tested system-side composition. It has no trust implications. Unverified points are whether Guix Home accepts the resulting service list when the zsh bundle is realized, and whether duplicate-service errors surface at evaluation or only at reconfigure.
 
 ** ~add-home-packages~ --- (config home)
 
@@ -2240,7 +2241,7 @@ Return a transform adding one service to the home environment, consed onto the e
 (define (add-home-service service)
 #+END_SRC
 
-*Purpose.* This is the primitive under the home module's service transforms: ~with-home-bash~ and ~with-home-dotfiles~ are both one call to it. Factoring it out keeps the record surgery — inherit the home, cons onto ~home-environment-user-services~ — written once, and correctly once, and gives formed homes a direct route for any Guix Home service without a dedicated transform. It mirrors the system side's ~add-service~: the same mental model, one level down.
+*Purpose.* This is the primitive under the home module's service transforms: ~with-home-bash~, ~with-home-zsh~ and ~with-home-dotfiles~ are built on it. Factoring it out keeps the record surgery — inherit the home, cons onto ~home-environment-user-services~ — written once, and correctly once, and gives formed homes a direct route for any Guix Home service without a dedicated transform. It mirrors the system side's ~add-service~: the same mental model, one level down.
 
 *Parameters.*
 
@@ -2249,7 +2250,7 @@ Return a transform adding one service to the home environment, consed onto the e
 
 *Effect.* The returned transform inherits the incoming ~home-environment~ and sets its ~services~ field to the given service consed onto ~(home-environment-user-services home)~, the stored list, which starts as ~%base-home-services~ in a formed home. It deliberately does not read ~home-environment-services~: that accessor appends Guix's essential home services to the stored list, so storing it back would duplicate them on every application — the same trap as ~operating-system-services~, and the bug class the suite asserts against by checking no service kind repeats in the user list. Packages and other fields are untouched. It takes exactly one service; several means several applications or a bundle. No merging or deduplication happens here — that is Guix Home's machinery at realization. The argument must be a service object, built with ~service~ and a configuration record.
 
-*Ordering and interactions.* Each application puts its service at the head of the user-services list, so within a pipeline the last service added is first there; essential services are appended by Guix at realization, not stored by transforms. For bash and dotfiles, list order carries no meaning; Guix Home sorts out dependencies through the service graph. The interaction to watch is type collision: a second service of a non-composing type, such as another bash service, errors at realization whatever the pipeline positions.
+*Ordering and interactions.* Each application puts its service at the head of the user-services list, so within a pipeline the last service added is first there; essential services are appended by Guix at realization, not stored by transforms. For zsh and dotfiles, list order carries no meaning; Guix Home sorts out dependencies through the service graph. The interaction to watch is type collision: a second service of a non-composing type, such as another bash service, errors at realization whatever the pipeline positions.
 
 *Example.* Its two callers in this module show the intended shape:
 
@@ -2280,9 +2281,9 @@ Return a transform managing bash through Guix Home, with Guix's defaults, so the
 
 *Effect.* It adds one service, of type ~home-bash-service-type~, via ~add-home-service~, which conses it onto ~home-environment-user-services~. The ~home-bash-configuration~ sets exactly one field, ~guix-defaults?~ to true; every other bash option — aliases, environment variables, extra startup content — takes Guix's default, which is to say it is left to dotfiles and to Guix's generated setup. The ~packages~ field is unchanged; the bash package itself arrives through the service machinery, not the home profile list. Applying the transform twice adds two bash services, which Guix Home will not accept as a composition.
 
-*Ordering and interactions.* It is independent of the dotfiles transform and can sit before or after it; the formed home puts bash first, as the shell section, then dotfiles. The interaction that matters is with files already in ~$HOME~: Guix Home generates the bash startup files, and dotfiles deployed in plain layout land alongside them, so a dotfile that also tries to own a generated startup file is a collision for the backup mechanism to resolve, not a merge. User-level shell customization should therefore live in files Guix Home does not generate, or be added through the bash configuration in a future variant of this transform.
+*Ordering and interactions.* It is independent of the dotfiles transform and can sit before or after it. The formed home does not use it: the shell there is zsh, via ~with-home-zsh~ (Anthony, 2026-12-24); this transform remains for a bash variant. The interaction that matters is with files already in ~$HOME~: Guix Home generates the bash startup files, and dotfiles deployed in plain layout land alongside them, so a dotfile that also tries to own a generated startup file is a collision for the backup mechanism to resolve, not a merge. User-level shell customization should therefore live in files Guix Home does not generate, or be added through the bash configuration in a future variant of this transform.
 
-*Example.* From the formed home, complete with its reasoning:
+*Example.* As it would sit in a formed home:
 
 #+BEGIN_SRC scheme
 ;; Bash, with Guix's defaults.  Guix Home makes sure its
@@ -2296,6 +2297,35 @@ Return a transform managing bash through Guix Home, with Guix's defaults, so the
 *References.* Guix Home shell services, in particular the bash service and its configuration; Guix Home environment setup and shell startup files; dotfiles deployment, for where customization belongs instead.
 
 *Status.* Nothing has been built or run on Guix yet: bash has not been managed by Guix Home on any machine, and no login shell has sourced the generated setup. It has no trust implications. Unverified points are what ~guix-defaults?~ generates at the pinned Guix, how first reconfigure treats existing startup files, and whether the resulting environment is complete in both login and non-login shells.
+
+** ~with-home-zsh~ --- (config home)
+
+Return a transform managing zsh through Guix Home, with its extensions as Guix packages and no plugin manager.
+
+#+BEGIN_SRC scheme
+(define (with-home-zsh)
+#+END_SRC
+
+*Purpose.* Anthony uses zsh, not bash, and does not want Zap or any other plugin manager: Guix manages the extensions (2026-12-24; his cyberia zsh configuration was the specification, looked at, not copied into the repository). This transform is that decision as one pipeline step. Everything the old setup fetched through Zap that Guix packages is declared here; everything Zap-only is dropped, plainly, rather than emulated.
+
+*Parameters.* No parameters.
+
+*Effect.* It is a composition of two transforms. The first adds nine packages to the home profile, resolved by specification: ~zsh-autosuggestions~, ~zsh-autopair~, ~zsh-completions~, ~zsh-history-substring-search~, ~zsh-syntax-highlighting~, ~fzf-tab~, ~fzf~, ~eza~ and ~neovim~. The second adds one service, of type ~home-zsh-service-type~, via ~add-home-service~. Its ~home-zsh-configuration~ sets six environment variables — ~EDITOR~ (nvim), ~CARGO_HOME~, ~DOOMDIR~, ~WINEPREFIX~, ~PLAN9~ and ~GUILE_HISTORY~ — and one generated zshrc fragment that sources the five plugin files from the home profile's ~share/zsh/plugins/~, prepends ~share/zsh/site-functions~ to ~fpath~, runs ~compinit~, binds the arrow keys to history-substring-search, sets history to 100000 entries in ~~/.zsh_history~ with append and share, and aliases ~wget~ to keep its HSTS file under ~$HOME/.local/share~. Applying the transform twice adds the packages twice and two zsh services, which Guix Home will not accept as a composition.
+
+*Ordering and interactions.* Independent of the dotfiles transform; the formed home puts zsh first, as the shell section, then dotfiles. Dropped from the Zap setup, because Guix does not package them as zsh extensions: supercharge, the prompts, ssh-agent, the rust/lsd/oh-my-posh wrappers, git-alias, sanekeybinds, you-should-use and omz-autocomplete. The prompt is therefore zsh's default until Anthony picks one Guix can manage. Not carried over: the Bitwarden ~SSH_AUTH_SOCK~ and the PATH additions for doom, pypy, plan9 and cargo — the Guix profile handles most of that, and the rest is his to ask for. A dotfile that also tries to own a generated zsh startup file is a collision for the backup mechanism, as with bash.
+
+*Example.* From the formed home:
+
+#+BEGIN_SRC scheme
+;; Zsh, extensions as Guix packages (no Zap).
+(with-home-zsh)
+#+END_SRC
+
+*Failure modes.* A specification that does not resolve fails at the call site's ~specification->package~, before any pipeline runs — the well-behaved case, and the one to check first after a pull. The generated fragment guards each plugin source with a file-existence test, so a plugin whose installed layout differs from ~share/zsh/plugins/<name>/<file>~ is silently not loaded rather than erroring: a missing feature at the prompt, not a failed reconfigure. That silence is the characteristic failure here, and the check is the plugin actually working in a new shell.
+
+*References.* Guix Home shell services, in particular the zsh service and its configuration; the Guix packages named above; dotfiles deployment, for where customization beyond this transform belongs.
+
+*Status.* Evaluated locally when written (2026-12-24): nine packages, home-zsh service present. Not yet reconfigured into on any machine, and no login shell has sourced the generated setup. Unverified points are each plugin's installed path against the fragment's guesses, ~compinit~ behaviour with the prepended ~fpath~, and whether the environment variables land in both login and non-login shells.
 
 ** ~with-home-dotfiles~ --- (config home)
 
@@ -2326,7 +2356,7 @@ Return a transform deploying a dotfiles directory into ~$HOME~ through Guix Home
 
 That is Guix's default exclusions verbatim — backup and swap files, ~.git/~ contents, ~.gitignore~ — plus ~README\\.org~, so the directory's documentation does not land in ~$HOME~. Note ~"/\\.git/.*"~ exactly: it requires a ~/.git/~ component, so ~files/.gitconfig~ is not excluded and deploys to ~$HOME/.gitconfig~; a looser ~.git~ pattern would withhold it. Packages and other fields are untouched. On reconfigure, Guix Home links the tree into ~$HOME~ and backs up anything already there that would clash.
 
-*Ordering and interactions.* Independent of the bash transform, and position in the pipeline does not matter. The required keyword exists because, left unset, ~home-dotfiles-configuration~ would resolve ~directory~ relative to where the configuration form appears — this module, in ~config/~ — not where the dotfiles live; rather than defaulting to one machine's path, the transform errors, and the formed home passes the absolute path held in its one variable, ~%dotfiles-repo~. Collisions with generated files are backed up, not merged.
+*Ordering and interactions.* Independent of the shell transform, and position in the pipeline does not matter. The required keyword exists because, left unset, ~home-dotfiles-configuration~ would resolve ~directory~ relative to where the configuration form appears — this module, in ~config/~ — not where the dotfiles live; rather than defaulting to one machine's path, the transform errors, and the formed home passes the absolute path held in its one variable, ~%dotfiles-repo~. Collisions with generated files are backed up, not merged.
 
 *Example.* From the formed home, with the repository path held in one variable:
 
@@ -2504,7 +2534,7 @@ desktop). Non-free kernel/firmware for amdgpu, Steam, ROCm.
 CHANGE-ME: LUKS UUID, EFI label, mesh keys. Build:
 =guix system -L . build config/systems/cyberia.scm=.
 
-** ~config/systems/thinkpad-t450s.scm~ — Lenovo ThinkPad T450s
+** ~config/systems/thinkpad-t450s.scm~ — Lenovo ThinkPad T450s (~lunanova~)
 
 MATE on X11, dev tier, hardened Bluetooth. Storage is
 ~single-password-luks-lvm~: one LUKS2 volume, LVM root+swap,
@@ -2516,7 +2546,7 @@ commented out at the end of the desktop section. If the
 machine is BIOS-only, the header says what to change.
 CHANGE-ME: LUKS UUID, EFI label, mesh keys.
 
-** ~config/systems/nvidia-crt.scm~ — GTX 1060 + Trinitron CRT
+** ~config/systems/nvidia-crt.scm~ — GTX 1060 + Trinitron CRT (~ceres~)
 
 MATE on X11, dev tier, no swap, no Wi-Fi/Bluetooth. Literal
 LUKS2+btrfs storage; CUDA and the NVIDIA transformation
@@ -2527,21 +2557,39 @@ manual and =xrandr=), then burn-in protection. XLibre staged
 commented out. CHANGE-ME: LUKS UUID, EFI label, mesh keys,
 CRT output/modeline.
 
-** ~config/systems/alienware-15r1.scm~ — Alienware 15 R1
+** ~config/systems/alienware-15r1.scm~ — Alienware 15 R1 (~eris~)
 
 KDE Plasma on Wayland, gaming tier, hardened Bluetooth,
 Steam (the ~steam-nvidia@580~ variant), CUDA, NVIDIA
 transformation last with no Xorg configuration (pure
 Wayland; KMS is nonguix's default). Storage as the ThinkPad:
 single-password LUKS2+LVM, hibernation. Exact Maxwell GPU
-still to confirm with =lspci=; host name still
-~alienware-r15~ everywhere. CHANGE-ME: LUKS UUID, EFI label,
-mesh keys, host name if wanted.
+still to confirm with =lspci=. CHANGE-ME: LUKS UUID, EFI
+label, mesh keys.
+
+** ~config/systems/thinkpad-vm.scm~ — VM variant of the ThinkPad
+
+Not a fifth machine: a bootable test image of ~lunanova~.
+The real instantiation's LUKS UUID is still a placeholder,
+so an image built from it can never be unlocked. This file
+loads ~thinkpad-t450s.scm~ and overrides only storage and
+identity: host name ~thinkpad-vm~, default kernel arguments
+(no =resume=), no mapped devices, no swap, plain ext4 root
+labelled ~Guix_image~ and a vfat ESP labelled ~GNU-ESP~ —
+Guix's own labels for its EFI VM image template, checked
+against Guix source 2026-12-25; with any other ESP label
+~/boot/efi~ does not mount. Everything else — desktop,
+hardening, packages, user — is the real pipeline, which is
+the point of the test. =make vm= builds it as a qcow2-gpt
+image; boot it with OVMF (the Makefile header gives the
+qemu line). Not yet booted.
 
 ** ~config/home/ajbeckett.scm~ — Guix Home
 
-The home environment for every machine: bash managed by Guix
-Home, dotfiles from ~~/Projects/Guix/files/~ deployed as-is
+The home environment for every machine: zsh managed by Guix
+Home (extensions as Guix packages, no Zap; see
+~with-home-zsh~), dotfiles from ~~/Projects/Guix/files/~
+deployed as-is
 (plain layout, ~%dotfiles-repo~ in the file). System packages
 live in the machine instantiations, not here. =make home=
 reconfigures; Guix Home backs up clashing files.
@@ -2721,6 +2769,7 @@ The full claim-by-claim ledger is ~docs/VERIFICATION.org~.
 - ~with-hardened-sysctl~ — (config security)
 - ~with-home-bash~ — (config home)
 - ~with-home-dotfiles~ — (config home)
+- ~with-home-zsh~ — (config home)
 - ~with-kde~ — (config desktop)
 - ~with-kde-desktop~ — (config desktop)
 - ~with-latex~ — (config packages)

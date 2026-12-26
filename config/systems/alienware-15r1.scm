@@ -22,9 +22,8 @@
 ;;; real one from `cryptsetup luksUUID /dev/<partition>`, the
 ;;; EFI partition must be labelled "EFI" (or change the label
 ;;; below), and the volume must be formatted LUKS2 with PBKDF2
-;;; (see (config storage)).  CHANGE-ME (host name): still
-;;; "alienware-r15" below and in the other machines' peer
-;;; lists; rename in all four files together if wanted.
+;;; (see (config storage)).  Host name is "eris" (settled
+;;; 2026-12-24), as in the other machines' peer lists.
 ;;;
 ;;; Non-free, in the open: NVIDIA GPU + laptop Wi-Fi need the
 ;;; nonguix kernel, firmware, and proprietary driver.

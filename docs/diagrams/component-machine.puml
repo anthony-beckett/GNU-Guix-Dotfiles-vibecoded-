@@ -20,7 +20,7 @@ package "One machine (one operating-system record)" {
   component "Global profile\nLibrewolf, Emacs, dev tools\nLaTeX, Arduino, Steam/GPU" as PROF
   component "User ajbeckett\ngroups: wheel netdev audio\nvideo render dialout cgroup (+lp)" as USER
 }
-component "Guix Home\nbash + files/ dotfiles" as HOME
+component "Guix Home\nzsh + files/ dotfiles" as HOME
 
 STOR --> KERN : root + store mounted in initrd
 KERN --> SHEP

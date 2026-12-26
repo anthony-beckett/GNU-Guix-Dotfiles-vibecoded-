@@ -24,8 +24,11 @@
               (device (file-system-label "Guix_image"))
               (mount-point "/")
               (type "ext4"))
+            ;; Label is "GNU-ESP", not "ESP": Guix's esp-partition
+            ;; (gnu system image) and its vm-image-efi template
+            ;; both use "GNU-ESP"; root-label is "Guix_image".
             (file-system
-              (device (file-system-label "ESP"))
+              (device (file-system-label "GNU-ESP"))
               (mount-point "/boot/efi")
               (type "vfat"))
             %base-file-systems))))

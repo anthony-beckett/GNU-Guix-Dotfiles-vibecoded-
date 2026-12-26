@@ -1,5 +1,7 @@
 # Functional Guix system configuration.
 #
+#   make preflight      static invariants from past failures (stdlib
+#                       python3, seconds, no Guix needed)
 #   make check          run the pipeline tests (via guix shell, so
 #                       (gnu ...) modules resolve)
 #   make build          build all four machine instantiations
@@ -17,7 +19,10 @@ TYPST  ?= typst
 
 SYSTEMS = cyberia thinkpad-t450s nvidia-crt alienware-15r1
 
-.PHONY: check build vm home home-build manual $(addprefix build-,$(SYSTEMS))
+.PHONY: preflight check build vm home home-build manual $(addprefix build-,$(SYSTEMS))
+
+preflight:
+	python3 tests/preflight.py .
 
 check:
 	$(GUIX) shell guile guix -- guile -L . tests/transforms-test.scm

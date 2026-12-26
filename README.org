@@ -98,7 +98,7 @@ config/                      top-level module path: (config ...)
   home.scm      %bare-minimum-home, form-home,
                 apply-home-transforms, compose-home-transforms,
                 add-home-packages, add-home-service,
-                with-home-bash, with-home-dotfiles
+                with-home-bash, with-home-zsh, with-home-dotfiles
   nonguix.scm   use-nonguix-kernel, use-iwlwifi-firmware-only,
                 with-nvidia, with-steam -- NON-FREE, see the manual
   systems/      the four machine instantiations (above)
@@ -187,7 +187,8 @@ everything left.
 
 ~config/home/ajbeckett.scm~ is the home environment for every
 machine, built the same functional way (~form-home~ over
-~%bare-minimum-home~): bash managed by Guix Home, and
+~%bare-minimum-home~): zsh managed by Guix Home
+(extensions as Guix packages, no Zap), and
 dotfiles from ~~/Projects/Guix/files/~ deployed
 as-is into ~$HOME~ (the path is the ~%dotfiles-repo~
 variable in ~config/home/ajbeckett.scm~ -- change it there if the

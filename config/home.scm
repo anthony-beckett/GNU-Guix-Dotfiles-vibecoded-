@@ -20,7 +20,7 @@
 ;;;
 ;;; Honest limits: this is the skeleton, not a finished dotfile
 ;;; collection -- no dotfiles of Anthony's were available to put
-;;; in it.  What it does give you is the pipeline shape, bash
+;;; in it.  What it does give you is the pipeline shape, zsh
 ;;; managed by Guix Home (so its scripts get sourced properly),
 ;;; and the dotfiles directory wired in, so adding a file is
 ;;; just dropping it in files/ and reconfiguring.

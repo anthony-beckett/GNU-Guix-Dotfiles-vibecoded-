@@ -41,6 +41,7 @@ class "Profile\n(compose-transforms ...)" as P {
 }
 class "Home transform\nhome-environment -> home-environment" as HT {
   with-home-bash
+  with-home-zsh
   with-home-dotfiles
 }
 class "Package rewriter\npackage -> package" as PR {
